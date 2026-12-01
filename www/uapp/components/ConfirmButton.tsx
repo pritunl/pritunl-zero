@@ -69,6 +69,10 @@ const css = {
 	input: {
 		width: '100%',
 	} as React.CSSProperties,
+	items: {
+		maxHeight: "350px",
+		overflowY: "auto",
+	} as React.CSSProperties,
 };
 
 export default class ConfirmButton extends React.Component<Props, State> {
@@ -101,6 +105,10 @@ export default class ConfirmButton extends React.Component<Props, State> {
 	}
 
 	closeDialogConfirm = (): void => {
+		if (!this.state.dialog) {
+			return;
+		}
+
 		this.setState({
 			...this.state,
 			dialog: false,
@@ -184,6 +192,9 @@ export default class ConfirmButton extends React.Component<Props, State> {
 		if (!this.props.label) {
 			className += ' bp5-button-empty';
 		}
+		if (this.props.disabled) {
+			className += ' bp5-disabled';
+		}
 
 		let dialogClassName = this.props.dialogClassName ||
 			this.props.className || '';
@@ -230,7 +241,7 @@ export default class ConfirmButton extends React.Component<Props, State> {
 				for (let item of this.props.items) {
 					items.push(<li key={item}>{item}</li>);
 				}
-				itemsList = <ul>{items}</ul>;
+				itemsList = <ul style={css.items}>{items}</ul>;
 			}
 
 			let dialogElem = <Blueprint.Dialog
