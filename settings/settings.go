@@ -126,7 +126,7 @@ func Unset(db *database.Database, group string, key string) (
 	return
 }
 
-func setDefaults(obj interface{}) {
+func setDefaults(obj interface{}, pre bool) {
 	val := reflect.ValueOf(obj)
 	elm := val.Elem()
 
@@ -141,6 +141,12 @@ func setDefaults(obj interface{}) {
 
 		tag := typ.Tag.Get("default")
 		if tag == "" {
+			continue
+		}
+
+		if (pre && fld.Kind() != reflect.Bool) ||
+			(!pre && fld.Kind() == reflect.Bool) {
+
 			continue
 		}
 
@@ -230,12 +236,14 @@ func Load(name string) (data interface{}, err error) {
 	coll := db.Settings()
 	data = group.New()
 
+	setDefaults(data, true)
+
 	err = database.IgnoreNotFoundError(coll.FindOneId(name, data))
 	if err != nil {
 		return
 	}
 
-	setDefaults(data)
+	setDefaults(data, false)
 
 	return
 }
