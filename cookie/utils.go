@@ -53,6 +53,7 @@ func CleanAdmin(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		HttpOnly: true,
 		MaxAge:   -1,
+		SameSite: http.SameSiteLaxMode,
 	}
 	http.SetCookie(w, cook)
 
@@ -139,15 +140,24 @@ func getCookieNextDomain(host string) string {
 }
 
 func newProxyStore(srvc *service.Service,
-	r *http.Request) *sessions.CookieStore {
+	r *http.Request, cross bool) *sessions.CookieStore {
 
-	cookieStore := sessions.NewCookieStore(
-		settings.System.ProxyCookieAuthKey,
-		settings.System.ProxyCookieCryptoKey,
-	)
+	var cookieStore *sessions.CookieStore
+	if cross {
+		cookieStore = sessions.NewCookieStore(
+			settings.System.ProxyCrossCookieAuthKey,
+			settings.System.ProxyCrossCookieCryptoKey,
+		)
+		cookieStore.Options.SameSite = http.SameSiteNoneMode
+	} else {
+		cookieStore = sessions.NewCookieStore(
+			settings.System.ProxyCookieAuthKey,
+			settings.System.ProxyCookieCryptoKey,
+		)
+		cookieStore.Options.SameSite = http.SameSiteLaxMode
+	}
 	cookieStore.Options.Secure = true
 	cookieStore.Options.HttpOnly = true
-	cookieStore.Options.SameSite = http.SameSiteLaxMode
 
 	if srvc.ShareSession {
 		cookieStore.Options.Domain = getCookieTopDomain(r.Host)
@@ -159,7 +169,7 @@ func newProxyStore(srvc *service.Service,
 func GetProxy(srvc *service.Service, w http.ResponseWriter, r *http.Request) (
 	cook *Cookie, err error) {
 
-	cookStore := newProxyStore(srvc, r)
+	cookStore := newProxyStore(srvc, r, false)
 
 	store, err := cookStore.New(r, "pritunl-zero")
 	if err != nil {
@@ -170,10 +180,14 @@ func GetProxy(srvc *service.Service, w http.ResponseWriter, r *http.Request) (
 		return
 	}
 
+	cookCrossStore := newProxyStore(srvc, r, true)
+	storeCross, _ := cookCrossStore.New(r, "pritunl-zero-x")
+
 	cook = &Cookie{
-		store: store,
-		w:     w,
-		r:     r,
+		store:      store,
+		storeCross: storeCross,
+		w:          w,
+		r:          r,
 	}
 
 	return
@@ -182,28 +196,44 @@ func GetProxy(srvc *service.Service, w http.ResponseWriter, r *http.Request) (
 func NewProxy(srvc *service.Service, w http.ResponseWriter, r *http.Request) (
 	cook *Cookie) {
 
-	cookStore := newProxyStore(srvc, r)
-
+	cookStore := newProxyStore(srvc, r, false)
 	store, _ := cookStore.New(r, "pritunl-zero")
 
+	cookCrossStore := newProxyStore(srvc, r, true)
+	storeCross, _ := cookCrossStore.New(r, "pritunl-zero-x")
+
 	cook = &Cookie{
-		store: store,
-		w:     w,
-		r:     r,
+		store:      store,
+		storeCross: storeCross,
+		w:          w,
+		r:          r,
 	}
 
 	return
 }
 
-func CleanProxy(w http.ResponseWriter, r *http.Request) {
+func CleanProxy(w http.ResponseWriter, r *http.Request, cross bool) {
 	cook := &http.Cookie{
 		Name:     "pritunl-zero",
 		Path:     "/",
 		Secure:   true,
 		HttpOnly: true,
 		MaxAge:   -1,
+		SameSite: http.SameSiteLaxMode,
 	}
 	http.SetCookie(w, cook)
+
+	if cross {
+		cook = &http.Cookie{
+			Name:     "pritunl-zero-x",
+			Path:     "/",
+			Secure:   true,
+			HttpOnly: true,
+			MaxAge:   -1,
+			SameSite: http.SameSiteNoneMode,
+		}
+		http.SetCookie(w, cook)
+	}
 
 	domain := getCookieDomain(r.Host)
 	if domain != "" {
@@ -214,8 +244,22 @@ func CleanProxy(w http.ResponseWriter, r *http.Request) {
 			HttpOnly: true,
 			MaxAge:   -1,
 			Domain:   domain,
+			SameSite: http.SameSiteLaxMode,
 		}
 		http.SetCookie(w, cook)
+
+		if cross {
+			cook = &http.Cookie{
+				Name:     "pritunl-zero-x",
+				Path:     "/",
+				Secure:   true,
+				HttpOnly: true,
+				MaxAge:   -1,
+				Domain:   domain,
+				SameSite: http.SameSiteNoneMode,
+			}
+			http.SetCookie(w, cook)
+		}
 
 		for i := 0; i < 10; i++ {
 			domain = getCookieNextDomain(domain)
@@ -230,8 +274,22 @@ func CleanProxy(w http.ResponseWriter, r *http.Request) {
 				HttpOnly: true,
 				MaxAge:   -1,
 				Domain:   domain,
+				SameSite: http.SameSiteLaxMode,
 			}
 			http.SetCookie(w, cook)
+
+			if cross {
+				cook = &http.Cookie{
+					Name:     "pritunl-zero-x",
+					Path:     "/",
+					Secure:   true,
+					HttpOnly: true,
+					MaxAge:   -1,
+					Domain:   domain,
+					SameSite: http.SameSiteNoneMode,
+				}
+				http.SetCookie(w, cook)
+			}
 		}
 	}
 
@@ -278,6 +336,7 @@ func CleanUser(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		HttpOnly: true,
 		MaxAge:   -1,
+		SameSite: http.SameSiteLaxMode,
 	}
 	http.SetCookie(w, cook)
 
