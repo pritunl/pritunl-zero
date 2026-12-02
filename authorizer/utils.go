@@ -2,10 +2,13 @@ package authorizer
 
 import (
 	"net/http"
+	"net/url"
 
 	"github.com/pritunl/pritunl-zero/auth"
+	"github.com/pritunl/pritunl-zero/cookie"
 	"github.com/pritunl/pritunl-zero/database"
 	"github.com/pritunl/pritunl-zero/service"
+	"github.com/pritunl/pritunl-zero/session"
 	"github.com/pritunl/pritunl-zero/signature"
 )
 
@@ -84,10 +87,31 @@ func AuthorizeProxy(db *database.Database, srvc *service.Service,
 			return
 		}
 	} else {
-		cook, sess, e := auth.CookieSessionProxy(db, srvc, w, r)
-		if e != nil {
-			err = e
+		var u *url.URL
+		var cook *cookie.Cookie
+		var sess *session.Session
+
+		origin := r.Header.Get("Origin")
+		if origin != "" && origin != "null" {
+			u, err = url.Parse(origin)
+			if err != nil {
+				u = nil
+				err = nil
+			}
+		}
+
+		cook, sess, err = auth.CookieSessionProxy(db, srvc, w, r)
+		if err != nil {
 			return
+		}
+
+		if sess == nil && u != nil && srvc.MatchCrossOrigin(u) {
+			authr.cross = true
+
+			cook, sess, err = auth.CookieSessionCrossProxy(db, srvc, w, r)
+			if err != nil {
+				return
+			}
 		}
 
 		err = authr.AddCookie(cook, sess)
