@@ -17,6 +17,7 @@ type router struct {
 	HandshakeTimeout       int    `bson:"handshake_timeout" default:"10"`
 	ContinueTimeout        int    `bson:"continue_timeout" default:"10"`
 	AllowNullOrigin        bool   `bson:"allow_null_origin"`
+	AllowInsecureCross     bool   `bson:"allow_insecure_cross"`
 	DisableIdleConnections bool   `bson:"disable_idle_connections"`
 	MaxHeaderBytes         int    `bson:"max_header_bytes" default:"10485760"`
 	MaxResponseHeaderBytes int    `bson:"max_response_header_bytes" default:"33554432"`
