@@ -2,6 +2,7 @@ package service
 
 import (
 	"net"
+	"slices"
 	"sort"
 	"strings"
 
@@ -132,6 +133,10 @@ func (s *Service) Validate(db *database.Database) (
 		s.Domains = []*Domain{}
 	}
 
+	if s.CrossDomains == nil {
+		s.CrossDomains = []string{}
+	}
+
 	if s.Roles == nil {
 		s.Roles = []string{}
 	}
@@ -165,7 +170,37 @@ func (s *Service) Validate(db *database.Database) (
 				return
 			}
 		}
+
+		domain.Domain = utils.FilterDomainWildcard(domain.Domain)
 	}
+
+	crossDomains := []string{}
+	for _, domain := range s.CrossDomains {
+		wildcardCount := strings.Count(domain, "*")
+		if wildcardCount > 1 {
+			errData = &errortypes.ErrorData{
+				Error:   "cross_domain_wildcards_invalid",
+				Message: "Only one wildcard supported in cross domain",
+			}
+			return
+		} else if wildcardCount == 1 {
+			if domain[0] != '*' {
+				errData = &errortypes.ErrorData{
+					Error:   "cross_domain_wildcard_invalid",
+					Message: "Cross domain must start with wildcard",
+				}
+				return
+			}
+		}
+
+		domain = utils.FilterDomainWildcardPort(domain)
+		if domain == "" {
+			continue
+		}
+
+		crossDomains = append(crossDomains, domain)
+	}
+	s.CrossDomains = crossDomains
 
 	for _, server := range s.Servers {
 		if server.Protocol != Http && server.Protocol != Https {
