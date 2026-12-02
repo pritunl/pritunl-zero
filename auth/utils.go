@@ -11,6 +11,7 @@ import (
 	"github.com/pritunl/pritunl-zero/node"
 	"github.com/pritunl/pritunl-zero/service"
 	"github.com/pritunl/pritunl-zero/session"
+	"github.com/pritunl/pritunl-zero/settings"
 	"github.com/pritunl/pritunl-zero/utils"
 )
 
@@ -117,7 +118,7 @@ func CsrfCheck(w http.ResponseWriter, r *http.Request, domain string,
 	matchSec := fmt.Sprintf("https://%s%s", domain, port)
 
 	origin := r.Header.Get("Origin")
-	if origin == "null" {
+	if settings.Router.AllowNullOrigin && origin == "null" {
 		origin = ""
 	}
 
