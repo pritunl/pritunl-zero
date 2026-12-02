@@ -59,6 +59,21 @@ func (p *Proxy) MatchHost(domain string) (hst *Host, wildcard bool) {
 	return
 }
 
+func (p *Proxy) CheckRequest(w http.ResponseWriter, r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/auth/callback") {
+		query := r.URL.Query()
+		if query.Get("state") != "" && query.Get("sig") != "" {
+			err := &errortypes.AuthenticationError{
+				errors.New("proxy: Login session already active"),
+			}
+			WriteErrorLog(w, r, 404, err)
+			return true
+		}
+	}
+
+	return false
+}
+
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 	host, wildcard := p.MatchHost(utils.StripPort(r.Host))
 
@@ -137,6 +152,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 			if clientIp != nil {
 				for _, network := range host.WhitelistNetworks {
 					if network.Contains(clientIp) {
+						if p.CheckRequest(w, r) {
+							return true
+						}
+
 						if wsProxies != nil && wsLen > 0 &&
 							strings.ToLower(
 								r.Header.Get("Upgrade")) == "websocket" {
@@ -158,15 +177,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 	if wiProxies != nil && wiLen > 0 &&
 		host.Service.MatchWhitelistPath(r.URL.Path) {
 
-		if strings.HasPrefix(r.URL.Path, "/auth/callback") {
-			query := r.URL.Query()
-			if query.Get("state") != "" && query.Get("sig") != "" {
-				err := &errortypes.AuthenticationError{
-					errors.New("proxy: Login session already active"),
-				}
-				WriteErrorLog(w, r, 404, err)
-				return true
-			}
+		if p.CheckRequest(w, r) {
+			return true
 		}
 
 		wiProxies[rand.Intn(wLen)].ServeHTTP(
@@ -177,15 +189,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method == "OPTIONS" && wiProxies != nil && wiLen > 0 &&
 		host.Service.WhitelistOptions {
 
-		if strings.HasPrefix(r.URL.Path, "/auth/callback") {
-			query := r.URL.Query()
-			if query.Get("state") != "" && query.Get("sig") != "" {
-				err := &errortypes.AuthenticationError{
-					errors.New("proxy: Login session already active"),
-				}
-				WriteErrorLog(w, r, 404, err)
-				return true
-			}
+		if p.CheckRequest(w, r) {
+			return true
 		}
 
 		wiProxies[rand.Intn(wLen)].ServeOptionsHTTP(
@@ -247,15 +252,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 
-	if strings.HasPrefix(r.URL.Path, "/auth/callback") {
-		query := r.URL.Query()
-		if query.Get("state") != "" && query.Get("sig") != "" {
-			err := &errortypes.AuthenticationError{
-				errors.New("proxy: Login session already active"),
-			}
-			WriteErrorLog(w, r, 404, err)
-			return true
-		}
+	if p.CheckRequest(w, r) {
+		return true
 	}
 
 	_, _, errAudit, errData, err := validator.ValidateProxy(
