@@ -114,7 +114,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 	}
 
 	if !host.Service.DisableCsrfCheck {
-		valid := auth.CsrfCheck(w, r, host.Domain.Domain, wildcard)
+		valid := auth.CsrfCheck(w, r, host.Service,
+			host.Domain.Domain, wildcard)
 		if !valid {
 			return true
 		}
