@@ -13,12 +13,13 @@ import (
 )
 
 type Authorizer struct {
-	typ  string
-	cook *cookie.Cookie
-	sess *session.Session
-	sig  *signature.Signature
-	srvc *service.Service
-	usr  *user.User
+	typ   string
+	cross bool
+	cook  *cookie.Cookie
+	sess  *session.Session
+	sig   *signature.Signature
+	srvc  *service.Service
+	usr   *user.User
 }
 
 func (a *Authorizer) IsApi() bool {
@@ -57,8 +58,9 @@ func (a *Authorizer) Clear(db *database.Database, w http.ResponseWriter,
 	a.sess = nil
 	a.sig = nil
 
+	removed := false
 	if a.cook != nil {
-		err = a.cook.Remove(db)
+		removed, err = a.cook.Remove(db, a.cross)
 		if err != nil {
 			return
 		}
@@ -69,7 +71,7 @@ func (a *Authorizer) Clear(db *database.Database, w http.ResponseWriter,
 		cookie.CleanAdmin(w, r)
 		break
 	case Proxy:
-		cookie.CleanProxy(w, r)
+		cookie.CleanProxy(w, r, a.cross || removed)
 		break
 	case User:
 		cookie.CleanUser(w, r)
