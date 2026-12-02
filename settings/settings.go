@@ -54,8 +54,9 @@ func Get(db *database.Database, group string, key string) (
 		&bson.M{
 			"_id": group,
 		},
-		options.FindOne().
-			SetProjection(bson.D{{key, 1}}),
+		options.FindOne().SetProjection(&bson.D{
+			{key, 1},
+		}),
 	).Decode(grp)
 	if err != nil {
 		err = database.ParseError(err)
@@ -113,7 +114,7 @@ func Unset(db *database.Database, group string, key string) (
 		},
 		&bson.M{
 			"$unset": &bson.M{
-				key: "",
+				key: 1,
 			},
 		},
 		options.UpdateOne().SetUpsert(true),
