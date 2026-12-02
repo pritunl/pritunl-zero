@@ -77,6 +77,31 @@ func CookieSessionProxy(db *database.Database, srvc *service.Service,
 	return
 }
 
+func CookieSessionCrossProxy(db *database.Database, srvc *service.Service,
+	w http.ResponseWriter, r *http.Request) (
+	cook *cookie.Cookie, sess *session.Session, err error) {
+
+	cook, err = cookie.GetProxy(srvc, w, r)
+	if err != nil {
+		sess = nil
+		err = nil
+		return
+	}
+
+	sess, err = cook.GetSessionCross(db, r, session.Proxy)
+	if err != nil {
+		switch err.(type) {
+		case *errortypes.NotFoundError:
+			sess = nil
+			err = nil
+			break
+		}
+		return
+	}
+
+	return
+}
+
 func CookieSessionUser(db *database.Database, w http.ResponseWriter,
 	r *http.Request) (cook *cookie.Cookie, sess *session.Session, err error) {
 
@@ -101,8 +126,8 @@ func CookieSessionUser(db *database.Database, w http.ResponseWriter,
 	return
 }
 
-func CsrfCheck(w http.ResponseWriter, r *http.Request, domain string,
-	wildcard bool) bool {
+func CsrfCheck(w http.ResponseWriter, r *http.Request,
+	srvc *service.Service, domain string, wildcard bool) bool {
 
 	port := ""
 	if node.Self.Protocol == "http" {
@@ -128,6 +153,11 @@ func CsrfCheck(w http.ResponseWriter, r *http.Request, domain string,
 			utils.WriteUnauthorized(w, "CSRF origin invalid")
 			return false
 		}
+
+		if srvc.MatchCrossOrigin(u) {
+			return true
+		}
+
 		origin = fmt.Sprintf("%s://%s", u.Scheme, u.Host)
 	}
 
