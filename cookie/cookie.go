@@ -21,10 +21,11 @@ var (
 )
 
 type Cookie struct {
-	Id    bson.ObjectID
-	store *sessions.Session
-	w     http.ResponseWriter
-	r     *http.Request
+	Id         bson.ObjectID
+	store      *sessions.Session
+	storeCross *sessions.Session
+	w          http.ResponseWriter
+	r          *http.Request
 }
 
 func (c *Cookie) Get(key string) string {
@@ -37,6 +38,18 @@ func (c *Cookie) Get(key string) string {
 
 func (c *Cookie) Set(key string, val string) {
 	c.store.Values[key] = val
+}
+
+func (c *Cookie) GetCross(key string) string {
+	valInf := c.storeCross.Values[key]
+	if valInf == nil {
+		return ""
+	}
+	return valInf.(string)
+}
+
+func (c *Cookie) SetCross(key string, val string) {
+	c.storeCross.Values[key] = val
 }
 
 func (c *Cookie) GetSession(db *database.Database, r *http.Request,
@@ -76,6 +89,43 @@ func (c *Cookie) GetSession(db *database.Database, r *http.Request,
 	return
 }
 
+func (c *Cookie) GetSessionCross(db *database.Database, r *http.Request,
+	typ string) (sess *session.Session, err error) {
+
+	sessId := c.GetCross("id")
+	if sessId == "" {
+		err = &errortypes.NotFoundError{
+			errors.New("cookie: Session not found"),
+		}
+		return
+	}
+
+	sig := c.GetCross("signature")
+	if sig == "" {
+		err = &errortypes.NotFoundError{
+			errors.New("cookie: Session signature not found"),
+		}
+		return
+	}
+
+	sess, err = session.GetUpdate(db, sessId, r, typ, sig)
+	if err != nil {
+		switch err.(type) {
+		case *database.NotFoundError:
+			err = &errortypes.NotFoundError{
+				errors.New("cookie: Session not found"),
+			}
+		default:
+			err = &errortypes.UnknownError{
+				errors.Wrap(err, "cookie: Unknown session error"),
+			}
+		}
+		return
+	}
+
+	return
+}
+
 func (c *Cookie) NewSession(db *database.Database, r *http.Request,
 	id bson.ObjectID, remember bool, typ string) (
 	sess *session.Session, err error) {
@@ -90,6 +140,10 @@ func (c *Cookie) NewSession(db *database.Database, r *http.Request,
 
 	c.Set("id", sess.Id)
 	c.Set("signature", sig)
+	if c.storeCross != nil {
+		c.SetCross("id", sess.Id)
+		c.SetCross("signature", sig)
+	}
 	maxAge := 0
 
 	if remember {
@@ -97,6 +151,9 @@ func (c *Cookie) NewSession(db *database.Database, r *http.Request,
 	}
 
 	c.store.Options.MaxAge = maxAge
+	if c.storeCross != nil {
+		c.storeCross.Options.MaxAge = maxAge
+	}
 
 	err = c.Save()
 	if err != nil {
@@ -109,8 +166,13 @@ func (c *Cookie) NewSession(db *database.Database, r *http.Request,
 	return
 }
 
-func (c *Cookie) Remove(db *database.Database) (err error) {
+func (c *Cookie) Remove(db *database.Database, cross bool) (
+	removed bool, err error) {
+
 	sessId := c.Get("id")
+	if sessId == "" && cross {
+		sessId = c.GetCross("id")
+	}
 	if sessId == "" {
 		return
 	}
@@ -122,9 +184,15 @@ func (c *Cookie) Remove(db *database.Database) (err error) {
 		}
 		return
 	}
+	removed = true
 
 	c.Set("id", "")
 	c.Set("signature", "")
+	if c.storeCross != nil {
+		c.SetCross("id", "")
+		c.SetCross("signature", "")
+	}
+
 	err = c.Save()
 	if err != nil {
 		err = &errortypes.UnknownError{
@@ -138,6 +206,17 @@ func (c *Cookie) Remove(db *database.Database) (err error) {
 
 func (c *Cookie) Save() (err error) {
 	err = c.store.Save(c.r, c.w)
+	if err != nil {
+		return
+	}
+
+	if c.storeCross != nil {
+		err = c.storeCross.Save(c.r, c.w)
+		if err != nil {
+			return
+		}
+	}
+
 	return
 }
 
@@ -153,6 +232,8 @@ func init() {
 		cookieCryptoKey := settings.System.CookieCryptoKey
 		proxyCookieAuthKey := settings.System.ProxyCookieAuthKey
 		proxyCookieCryptoKey := settings.System.ProxyCookieCryptoKey
+		proxyCrossCookieAuthKey := settings.System.ProxyCrossCookieAuthKey
+		proxyCrossCookieCryptoKey := settings.System.ProxyCrossCookieCryptoKey
 		userCookieAuthKey := settings.System.UserCookieAuthKey
 		userCookieCryptoKey := settings.System.UserCookieCryptoKey
 
@@ -182,6 +263,27 @@ func init() {
 			fields := set.NewSet(
 				"proxy_cookie_auth_key",
 				"proxy_cookie_crypto_key",
+			)
+
+			err = settings.Commit(db, settings.System, fields)
+			if err != nil {
+				return
+			}
+		}
+
+		if len(proxyCrossCookieAuthKey) == 0 ||
+			len(proxyCrossCookieCryptoKey) == 0 {
+
+			proxyCrossCookieAuthKey = securecookie.GenerateRandomKey(64)
+			proxyCrossCookieCryptoKey = securecookie.GenerateRandomKey(32)
+			settings.System.ProxyCrossCookieAuthKey =
+				proxyCrossCookieAuthKey
+			settings.System.ProxyCrossCookieCryptoKey =
+				proxyCrossCookieCryptoKey
+
+			fields := set.NewSet(
+				"proxy_cross_cookie_auth_key",
+				"proxy_cross_cookie_crypto_key",
 			)
 
 			err = settings.Commit(db, settings.System, fields)
