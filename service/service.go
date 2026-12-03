@@ -79,6 +79,17 @@ func (s *Service) MatchWhitelistPath(matchPth string) bool {
 		return false
 	}
 
+	if strings.Contains(matchPth, "..") {
+		return false
+	}
+
+	for i := 0; i < len(matchPth); i++ {
+		c := matchPth[i]
+		if c < 0x20 || c >= 0x7f || c == '%' || c == '\\' || c == ';' {
+			return false
+		}
+	}
+
 	for _, pth := range s.WhitelistPaths {
 		if pth.Path == "" {
 			continue
