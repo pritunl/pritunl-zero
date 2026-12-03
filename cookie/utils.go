@@ -212,16 +212,20 @@ func NewProxy(srvc *service.Service, w http.ResponseWriter, r *http.Request) (
 	return
 }
 
-func CleanProxy(w http.ResponseWriter, r *http.Request, cross bool) {
-	cook := &http.Cookie{
-		Name:     "pritunl-zero",
-		Path:     "/",
-		Secure:   true,
-		HttpOnly: true,
-		MaxAge:   -1,
-		SameSite: http.SameSiteLaxMode,
+func CleanProxy(w http.ResponseWriter, r *http.Request, lax, cross bool) {
+	var cook *http.Cookie
+
+	if lax {
+		cook = &http.Cookie{
+			Name:     "pritunl-zero",
+			Path:     "/",
+			Secure:   true,
+			HttpOnly: true,
+			MaxAge:   -1,
+			SameSite: http.SameSiteLaxMode,
+		}
+		http.SetCookie(w, cook)
 	}
-	http.SetCookie(w, cook)
 
 	if cross {
 		cook = &http.Cookie{
@@ -237,16 +241,18 @@ func CleanProxy(w http.ResponseWriter, r *http.Request, cross bool) {
 
 	domain := getCookieDomain(r.Host)
 	if domain != "" {
-		cook = &http.Cookie{
-			Name:     "pritunl-zero",
-			Path:     "/",
-			Secure:   true,
-			HttpOnly: true,
-			MaxAge:   -1,
-			Domain:   domain,
-			SameSite: http.SameSiteLaxMode,
+		if lax {
+			cook = &http.Cookie{
+				Name:     "pritunl-zero",
+				Path:     "/",
+				Secure:   true,
+				HttpOnly: true,
+				MaxAge:   -1,
+				Domain:   domain,
+				SameSite: http.SameSiteLaxMode,
+			}
+			http.SetCookie(w, cook)
 		}
-		http.SetCookie(w, cook)
 
 		if cross {
 			cook = &http.Cookie{
@@ -267,16 +273,18 @@ func CleanProxy(w http.ResponseWriter, r *http.Request, cross bool) {
 				break
 			}
 
-			cook = &http.Cookie{
-				Name:     "pritunl-zero",
-				Path:     "/",
-				Secure:   true,
-				HttpOnly: true,
-				MaxAge:   -1,
-				Domain:   domain,
-				SameSite: http.SameSiteLaxMode,
+			if lax {
+				cook = &http.Cookie{
+					Name:     "pritunl-zero",
+					Path:     "/",
+					Secure:   true,
+					HttpOnly: true,
+					MaxAge:   -1,
+					Domain:   domain,
+					SameSite: http.SameSiteLaxMode,
+				}
+				http.SetCookie(w, cook)
 			}
-			http.SetCookie(w, cook)
 
 			if cross {
 				cook = &http.Cookie{
