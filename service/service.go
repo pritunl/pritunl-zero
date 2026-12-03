@@ -2,6 +2,7 @@ package service
 
 import (
 	"net"
+	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/pritunl/pritunl-zero/database"
 	"github.com/pritunl/pritunl-zero/errortypes"
 	"github.com/pritunl/pritunl-zero/requires"
+	"github.com/pritunl/pritunl-zero/settings"
 	"github.com/pritunl/pritunl-zero/utils"
 )
 
@@ -107,6 +109,34 @@ func (s *Service) MatchWhitelistPath(matchPth string) bool {
 	return false
 }
 
+func (s *Service) MatchCrossOrigin(u *url.URL) bool {
+	if len(s.CrossDomains) == 0 {
+		return false
+	}
+
+	if u.Host == "" {
+		return false
+	}
+
+	if u.Scheme != "https" &&
+		!(settings.Router.AllowInsecureCross && u.Scheme == "http") {
+
+		return false
+	}
+
+	for _, domain := range s.CrossDomains {
+		if strings.Contains(domain, "*") {
+			if utils.Match(domain, u.Host) {
+				return true
+			}
+		} else if domain == u.Host {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (s *Service) RemoveWhitelistNetworks() (err error) {
 	db := database.GetDatabase()
 	defer db.Close()
@@ -172,6 +202,13 @@ func (s *Service) Validate(db *database.Database) (
 		}
 
 		domain.Domain = utils.FilterDomainWildcard(domain.Domain)
+		if wildcardCount == 1 && domain.Domain == "" {
+			errData = &errortypes.ErrorData{
+				Error:   "domain_wildcard_empty",
+				Message: "External domain wildcard must include a domain",
+			}
+			return
+		}
 	}
 
 	crossDomains := []string{}
@@ -188,6 +225,15 @@ func (s *Service) Validate(db *database.Database) (
 				errData = &errortypes.ErrorData{
 					Error:   "cross_domain_wildcard_invalid",
 					Message: "Cross domain must start with wildcard",
+				}
+				return
+			}
+
+			host, _, _ := strings.Cut(domain, ":")
+			if utils.FilterDomainWildcard(host) == "" {
+				errData = &errortypes.ErrorData{
+					Error:   "cross_domain_wildcard_empty",
+					Message: "Cross domain wildcard must include a domain",
 				}
 				return
 			}
