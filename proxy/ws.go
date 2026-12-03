@@ -253,6 +253,8 @@ func (w *webSocket) Director(req *http.Request, authr *authorizer.Authorizer) (
 	header.Set("X-Forwarded-Proto", w.proxyProto)
 	header.Set("X-Forwarded-Port", strconv.Itoa(w.proxyPort))
 
+	req.Header.Del("X-Forwarded-User")
+	header.Del("X-Forwarded-User")
 	if authr != nil {
 		usr, _ := authr.GetUser(nil)
 		if usr != nil {
