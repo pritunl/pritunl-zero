@@ -13,13 +13,21 @@ import (
 )
 
 type Authorizer struct {
-	typ   string
-	cross bool
-	cook  *cookie.Cookie
-	sess  *session.Session
-	sig   *signature.Signature
-	srvc  *service.Service
-	usr   *user.User
+	typ         string
+	cross       bool
+	crossOrigin string
+	cook        *cookie.Cookie
+	sess        *session.Session
+	sig         *signature.Signature
+	srvc        *service.Service
+	usr         *user.User
+}
+
+func (a *Authorizer) CrossOrigin() string {
+	if a.cross && a.sess != nil {
+		return a.crossOrigin
+	}
+	return ""
 }
 
 func (a *Authorizer) IsApi() bool {
