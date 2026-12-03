@@ -266,13 +266,13 @@ func (w *webSocket) Director(req *http.Request, authr *authorizer.Authorizer) (
 	header.Del("Sec-Websocket-Version")
 	header.Del("Sec-Websocket-Extensions")
 
-	stripCookieHeaders(req)
-
 	return
 }
 
 func (w *webSocket) ServeHTTP(rw http.ResponseWriter, r *http.Request,
 	db *database.Database, authr *authorizer.Authorizer) {
+
+	stripCookieHeaders(r)
 
 	u, header := w.Director(r, authr)
 
