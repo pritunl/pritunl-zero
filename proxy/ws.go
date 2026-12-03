@@ -252,6 +252,7 @@ func (w *webSocket) Director(req *http.Request, authr *authorizer.Authorizer) (
 	header.Set("X-Forwarded-Host", req.Host)
 	header.Set("X-Forwarded-Proto", w.proxyProto)
 	header.Set("X-Forwarded-Port", strconv.Itoa(w.proxyPort))
+	header.Set("X-Forwarded-Cross-Origin", authr.CrossOrigin())
 
 	req.Header.Del("X-Forwarded-User")
 	header.Del("X-Forwarded-User")
@@ -321,6 +322,7 @@ func (w *webSocket) ServeHTTP(rw http.ResponseWriter, r *http.Request,
 			req.Header.Set("X-Forwarded-Host", r.Host)
 			req.Header.Set("X-Forwarded-Proto", w.proxyProto)
 			req.Header.Set("X-Forwarded-Port", strconv.Itoa(w.proxyPort))
+			req.Header.Set("X-Forwarded-Cross-Origin", authr.CrossOrigin())
 
 			if authr != nil {
 				usr, _ := authr.GetUser(nil)
