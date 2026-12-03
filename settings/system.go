@@ -13,6 +13,8 @@ type system struct {
 	CookieCryptoKey                []byte `bson:"cookie_crypto_key"`
 	ProxyCookieAuthKey             []byte `bson:"proxy_cookie_auth_key"`
 	ProxyCookieCryptoKey           []byte `bson:"proxy_cookie_crypto_key"`
+	ProxyCrossCookieAuthKey        []byte `bson:"proxy_cross_cookie_auth_key"`
+	ProxyCrossCookieCryptoKey      []byte `bson:"proxy_cross_cookie_crypto_key"`
 	UserCookieAuthKey              []byte `bson:"user_cookie_auth_key"`
 	UserCookieCryptoKey            []byte `bson:"user_cookie_crypto_key"`
 	NodeTimestampTtl               int    `bson:"node_timestamp_ttl" default:"10"`
