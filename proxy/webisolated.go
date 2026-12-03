@@ -70,6 +70,7 @@ func (w *webIsolated) ServeHTTP(rw http.ResponseWriter, r *http.Request,
 	req.Header.Set("X-Forwarded-Proto", w.proxyProto)
 	req.Header.Set("X-Forwarded-Port", strconv.Itoa(w.proxyPort))
 
+	req.Header.Del("X-Forwarded-User")
 	if authr != nil {
 		usr, _ := authr.GetUser(nil)
 		if usr != nil {
@@ -91,7 +92,7 @@ func (w *webIsolated) ServeHTTP(rw http.ResponseWriter, r *http.Request,
 			Host:      reqUrl.Host,
 			Path:      reqUrl.Path,
 			Query:     reqUrl.Query(),
-			Header:    r.Header.Clone(),
+			Header:    req.Header.Clone(),
 		}
 
 		if authr.IsValid() {
@@ -156,6 +157,7 @@ func (w *webIsolated) ServeOptionsHTTP(rw http.ResponseWriter,
 	req.Header.Set("X-Forwarded-Proto", w.proxyProto)
 	req.Header.Set("X-Forwarded-Port", strconv.Itoa(w.proxyPort))
 
+	req.Header.Del("X-Forwarded-User")
 	if authr != nil {
 		usr, _ := authr.GetUser(nil)
 		if usr != nil {
@@ -177,7 +179,7 @@ func (w *webIsolated) ServeOptionsHTTP(rw http.ResponseWriter,
 			Host:      reqUrl.Host,
 			Path:      reqUrl.Path,
 			Query:     reqUrl.Query(),
-			Header:    r.Header.Clone(),
+			Header:    req.Header.Clone(),
 		}
 
 		if authr.IsValid() {
