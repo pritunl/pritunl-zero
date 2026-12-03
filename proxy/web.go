@@ -48,6 +48,7 @@ func (w *web) ServeHTTP(rw http.ResponseWriter, r *http.Request,
 			req.Header.Set("X-Forwarded-Proto", w.proxyProto)
 			req.Header.Set("X-Forwarded-Port", strconv.Itoa(w.proxyPort))
 
+			req.Header.Del("X-Forwarded-User")
 			if authr != nil {
 				usr, _ := authr.GetUser(nil)
 				if usr != nil {
