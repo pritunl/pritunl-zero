@@ -242,10 +242,6 @@ func FilterDomainWildcard(s string) string {
 		return FilterDomain(s)
 	}
 
-	if s == "*" {
-		return s
-	}
-
 	s = s[1:]
 	sep := strings.HasPrefix(s, ".")
 
