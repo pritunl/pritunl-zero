@@ -51,27 +51,26 @@ func stripCookieHeaders(r *http.Request) {
 	r.Header.Del("Pritunl-Zero-Timestamp")
 	r.Header.Del("Pritunl-Zero-Nonce")
 
-	cookie := r.Header.Get("Cookie")
-	for _, name := range []string{"pritunl-zero=", "pritunl-zero-x="} {
-		start := strings.Index(cookie, name)
-		if start != -1 {
-			str := cookie[start:]
-			end := strings.Index(str, ";")
-			if end != -1 {
-				if len(str) > end+1 && string(str[end+1]) == " " {
-					end += 1
-				}
-				cookie = cookie[:start] + cookie[start+end+1:]
-			} else {
-				cookie = cookie[:start]
+	cookies := []string{}
+	for _, line := range r.Header.Values("Cookie") {
+		for _, cookie := range strings.Split(line, ";") {
+			cookie = strings.TrimSpace(cookie)
+			if cookie == "" {
+				continue
 			}
+
+			name, _, _ := strings.Cut(cookie, "=")
+			name = strings.TrimSpace(name)
+			if name == "pritunl-zero" || name == "pritunl-zero-x" {
+				continue
+			}
+
+			cookies = append(cookies, cookie)
 		}
 	}
 
-	cookie = strings.TrimSpace(cookie)
-
-	if len(cookie) > 0 {
-		r.Header.Set("Cookie", cookie)
+	if len(cookies) > 0 {
+		r.Header.Set("Cookie", strings.Join(cookies, "; "))
 	} else {
 		r.Header.Del("Cookie")
 	}
