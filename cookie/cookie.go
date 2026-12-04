@@ -169,9 +169,12 @@ func (c *Cookie) NewSession(db *database.Database, r *http.Request,
 func (c *Cookie) Remove(db *database.Database, cross bool) (
 	removed bool, err error) {
 
-	sessId := c.Get("id")
-	if sessId == "" && cross {
+	sessId := ""
+	if cross {
 		sessId = c.GetCross("id")
+	}
+	if sessId == "" {
+		sessId = c.Get("id")
 	}
 	if sessId == "" {
 		return
