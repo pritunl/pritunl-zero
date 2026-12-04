@@ -107,6 +107,7 @@ func AuthorizeProxy(db *database.Database, srvc *service.Service,
 
 		if sess == nil && u != nil && srvc.MatchCrossOrigin(u) {
 			authr.cross = true
+			authr.crossOrigin = u.Scheme + "://" + u.Host
 
 			cook, sess, err = auth.CookieSessionCrossProxy(db, srvc, w, r)
 			if err != nil {
