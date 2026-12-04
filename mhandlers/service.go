@@ -31,6 +31,7 @@ type serviceData struct {
 	Domains           []*service.Domain        `json:"domains"`
 	Roles             []string                 `json:"roles"`
 	Servers           []*service.Server        `json:"servers"`
+	CrossDomains      []string                 `bson:"cross_domains" json:"cross_domains"`
 	WhitelistNetworks []string                 `json:"whitelist_networks"`
 	WhitelistPaths    []*service.WhitelistPath `json:"whitelist_paths"`
 	WhitelistOptions  bool                     `json:"whitelist_options"`
@@ -81,6 +82,7 @@ func servicePut(c *gin.Context) {
 	srvce.Domains = data.Domains
 	srvce.Roles = data.Roles
 	srvce.Servers = data.Servers
+	srvce.CrossDomains = data.CrossDomains
 	srvce.WhitelistNetworks = data.WhitelistNetworks
 	srvce.WhitelistPaths = data.WhitelistPaths
 	srvce.WhitelistOptions = data.WhitelistOptions
@@ -97,6 +99,7 @@ func servicePut(c *gin.Context) {
 		"domains",
 		"roles",
 		"servers",
+		"cross_domains",
 		"whitelist_networks",
 		"whitelist_paths",
 		"whitelist_options",
@@ -156,6 +159,7 @@ func servicePost(c *gin.Context) {
 		Roles:             data.Roles,
 		Domains:           data.Domains,
 		Servers:           data.Servers,
+		CrossDomains:      data.CrossDomains,
 		WhitelistNetworks: data.WhitelistNetworks,
 		WhitelistPaths:    data.WhitelistPaths,
 		WhitelistOptions:  data.WhitelistOptions,
