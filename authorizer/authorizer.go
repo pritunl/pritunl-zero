@@ -79,7 +79,10 @@ func (a *Authorizer) Clear(db *database.Database, w http.ResponseWriter,
 		cookie.CleanAdmin(w, r)
 		break
 	case Proxy:
-		cookie.CleanProxy(w, r, !a.cross || removed, a.cross || removed)
+		_, e := r.Cookie("pritunl-zero")
+		laxSent := e == nil
+
+		cookie.CleanProxy(w, r, laxSent || removed, a.cross || removed)
 		break
 	case User:
 		cookie.CleanUser(w, r)
