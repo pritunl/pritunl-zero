@@ -45,6 +45,12 @@ func SyncUser(db *database.Database, usr *user.User) (
 		if err != nil {
 			return
 		}
+	} else if usr.Type == user.OneLogin {
+		// TODO Not available with SAML
+		active = true
+	} else if usr.Type == user.Okta {
+		// TODO Not available with SAML
+		active = true
 	} else {
 		active = true
 	}
