@@ -206,6 +206,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) bool {
 	}
 
 	if !authr.IsValid() {
+		if authr.IsCrossBlock() {
+			utils.WriteUnauthorized(w, "CSRF cross origin not permitted")
+			return true
+		}
+
 		err = authr.Clear(db, w, r)
 		if err != nil {
 			WriteErrorLog(w, r, 500, err)
