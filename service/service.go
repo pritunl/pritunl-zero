@@ -202,7 +202,7 @@ func (s *Service) Validate(db *database.Database) (
 			}
 			return
 		} else if wildcardCount == 1 {
-			if domain.Domain[0] != '*' {
+			if !strings.HasPrefix(domain.Domain, "*.") {
 				errData = &errortypes.ErrorData{
 					Error:   "domain_wildcard_invalid",
 					Message: "External domain must start with wildcard",
@@ -231,7 +231,7 @@ func (s *Service) Validate(db *database.Database) (
 			}
 			return
 		} else if wildcardCount == 1 {
-			if domain[0] != '*' {
+			if !strings.HasPrefix(domain, "*.") {
 				errData = &errortypes.ErrorData{
 					Error:   "cross_domain_wildcard_invalid",
 					Message: "Cross domain must start with wildcard",
