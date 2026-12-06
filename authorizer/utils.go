@@ -105,13 +105,19 @@ func AuthorizeProxy(db *database.Database, srvc *service.Service,
 			return
 		}
 
-		if sess == nil && u != nil && srvc.MatchCrossOrigin(u) {
-			authr.cross = true
-			authr.crossOrigin = u.Scheme + "://" + u.Host
+		if sess == nil && u != nil {
+			if srvc.MatchCrossOrigin(u) {
+				authr.cross = true
+				authr.crossOrigin = u.Scheme + "://" + u.Host
 
-			cook, sess, err = auth.CookieSessionCrossProxy(db, srvc, w, r)
-			if err != nil {
-				return
+				cook, sess, err = auth.CookieSessionCrossProxy(db, srvc, w, r)
+				if err != nil {
+					return
+				}
+			} else if cook != nil && cook.Get("id") == "" &&
+				cook.GetCross("id") != "" {
+
+				authr.crossBlock = true
 			}
 		}
 
