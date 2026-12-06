@@ -32,9 +32,7 @@ func (a *Alert) Validate(db *database.Database) (
 		}
 	}
 
-	if a.Roles == nil {
-		a.Roles = []string{}
-	}
+	a.Roles = utils.FilterRoles(a.Roles)
 
 	if a.Frequency == 0 {
 		a.Frequency = 300
