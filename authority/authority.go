@@ -1501,13 +1501,56 @@ func (a *Authority) Validate(db *database.Database) (
 		a.Roles = []string{}
 	}
 
-	if a.HostMatches == nil {
-		a.HostMatches = []string{}
-	}
+	hostMatches := []string{}
+	hostMatchesSet := set.NewSet()
+	for _, hostMatch := range a.HostMatches {
+		hostMatch = utils.FilterHostPattern(hostMatch)
+		if hostMatch == "" || hostMatchesSet.Contains(hostMatch) {
+			continue
+		}
+		hostMatchesSet.Add(hostMatch)
 
-	if a.HostSubnets == nil {
-		a.HostSubnets = []string{}
+		hostMatches = append(hostMatches, hostMatch)
 	}
+	sort.Strings(hostMatches)
+	a.HostMatches = hostMatches
+
+	hostSubnets := []string{}
+	hostSubnetsSet := set.NewSet()
+	for _, hostSubnet := range a.HostSubnets {
+		hostSubnet = strings.TrimSpace(hostSubnet)
+		if hostSubnet == "" {
+			continue
+		}
+
+		_, subnet, e := net.ParseCIDR(hostSubnet)
+		if e != nil {
+			errData = &errortypes.ErrorData{
+				Error:   "subnet_invalid",
+				Message: "Match subnet is invalid",
+			}
+			return
+		}
+		hostSubnet = subnet.String()
+
+		_, e = parseSubnetMatch(hostSubnet)
+		if e != nil {
+			errData = &errortypes.ErrorData{
+				Error:   "subnet_invalid",
+				Message: "Match subnet is invalid",
+			}
+			return
+		}
+
+		if hostSubnetsSet.Contains(hostSubnet) {
+			continue
+		}
+		hostSubnetsSet.Add(hostSubnet)
+
+		hostSubnets = append(hostSubnets, hostSubnet)
+	}
+	sort.Strings(hostSubnets)
+	a.HostSubnets = hostSubnets
 
 	switch a.Algorithm {
 	case RSA4096:
@@ -1666,17 +1709,6 @@ func (a *Authority) Validate(db *database.Database) (
 
 	if a.HostTokens == nil || !a.HostCertificates {
 		a.HostTokens = []string{}
-	}
-
-	for _, hostSubnet := range a.HostSubnets {
-		_, e := parseSubnetMatch(hostSubnet)
-		if e != nil {
-			errData = &errortypes.ErrorData{
-				Error:   "subnet_invalid",
-				Message: "Match subnet is invalid",
-			}
-			return
-		}
 	}
 
 	a.Format()
