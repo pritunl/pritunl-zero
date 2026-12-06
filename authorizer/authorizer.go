@@ -15,6 +15,7 @@ import (
 type Authorizer struct {
 	typ         string
 	cross       bool
+	crossBlock  bool
 	crossOrigin string
 	cook        *cookie.Cookie
 	sess        *session.Session
@@ -28,6 +29,10 @@ func (a *Authorizer) CrossOrigin() string {
 		return a.crossOrigin
 	}
 	return ""
+}
+
+func (a *Authorizer) IsCrossBlock() bool {
+	return a.crossBlock
 }
 
 func (a *Authorizer) IsApi() bool {
