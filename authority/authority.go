@@ -1500,6 +1500,7 @@ func (a *Authority) Validate(db *database.Database) (
 	if !a.MatchRoles {
 		a.Roles = []string{}
 	}
+	a.Roles = utils.FilterRoles(a.Roles)
 
 	hostMatches := []string{}
 	hostMatchesSet := set.NewSet()
