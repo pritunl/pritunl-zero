@@ -114,8 +114,8 @@ func AuthorizeProxy(db *database.Database, srvc *service.Service,
 				if err != nil {
 					return
 				}
-			} else if cook != nil && cook.Get("id") == "" &&
-				cook.GetCross("id") != "" {
+			} else if u.Host != r.Host && cook != nil &&
+				cook.Get("id") == "" && cook.GetCross("id") != "" {
 
 				authr.crossBlock = true
 			}
