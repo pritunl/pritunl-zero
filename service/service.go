@@ -177,9 +177,7 @@ func (s *Service) Validate(db *database.Database) (
 		s.CrossDomains = []string{}
 	}
 
-	if s.Roles == nil {
-		s.Roles = []string{}
-	}
+	s.Roles = utils.FilterRoles(s.Roles)
 
 	if s.Servers == nil {
 		s.Servers = []*Server{}
