@@ -144,7 +144,7 @@ func FilterName(s string) string {
 func FilterRoles(roles []string) []string {
 	rolesSet := set.NewSet()
 	for _, role := range roles {
-		role = FilterName(strings.TrimSpace(role))
+		role = FilterId(strings.TrimSpace(role))
 		if role == "" {
 			continue
 		}
