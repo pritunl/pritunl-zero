@@ -50,9 +50,7 @@ func (c *Check) Validate(db *database.Database) (
 		}
 	}
 
-	if c.Roles == nil {
-		c.Roles = []string{}
-	}
+	c.Roles = utils.FilterRoles(c.Roles)
 
 	if c.Frequency == 0 {
 		c.Frequency = 30
