@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -56,6 +57,15 @@ var domainSafeChar = set.NewSet(
 	'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
 	'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
 	'-', '.',
+)
+
+var hostPatternSafeChar = set.NewSet(
+	'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
+	'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
+	'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+	'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+	'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+	'-', '.', '_', '*', '?', '!', ',', ':', '[', ']',
 )
 
 var idSafeChar = set.NewSet(
@@ -291,6 +301,32 @@ func FilterDomainWildcardPort(s string) string {
 	}
 
 	return domain + ":" + strconv.FormatUint(port, 10)
+}
+
+func FilterHostPattern(s string) string {
+	if len(s) == 0 {
+		return ""
+	}
+
+	if len(s) > domainSafeLimit {
+		s = s[:domainSafeLimit]
+	}
+
+	patterns := []string{}
+	for _, pattern := range strings.Fields(s) {
+		var ns strings.Builder
+		for _, c := range pattern {
+			if hostPatternSafeChar.Contains(c) {
+				ns.WriteString(string(c))
+			}
+		}
+
+		if ns.Len() > 0 {
+			patterns = append(patterns, ns.String())
+		}
+	}
+
+	return strings.Join(patterns, " ")
 }
 
 func FilterAddress(s string) string {
