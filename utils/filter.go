@@ -131,6 +131,27 @@ func FilterName(s string) string {
 	return ns.String()
 }
 
+func FilterRoles(roles []string) []string {
+	rolesSet := set.NewSet()
+	for _, role := range roles {
+		role = FilterName(strings.TrimSpace(role))
+		if role == "" {
+			continue
+		}
+
+		rolesSet.Add(role)
+	}
+
+	newRoles := []string{}
+	for role := range rolesSet.Iter() {
+		newRoles = append(newRoles, role.(string))
+	}
+
+	slices.Sort(newRoles)
+
+	return newRoles
+}
+
 func FilterNameCmd(s string) string {
 	if len(s) == 0 {
 		return ""
