@@ -170,9 +170,7 @@ func (e *Endpoint) Validate(db *database.Database) (
 		}
 	}
 
-	if e.Roles == nil {
-		e.Roles = []string{}
-	}
+	e.Roles = utils.FilterRoles(e.Roles)
 
 	if e.ClientKey == nil || e.ServerKey == nil {
 		err = e.GenerateKey()
