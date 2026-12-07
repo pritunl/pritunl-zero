@@ -52,9 +52,8 @@ func (p *Policy) Validate(db *database.Database) (
 
 	p.Name = utils.FilterName(p.Name)
 
-	if p.Roles == nil {
-		p.Roles = []string{}
-	}
+	p.Roles = utils.FilterRoles(p.Roles)
+
 	if p.Rules == nil {
 		p.Rules = map[string]*Rule{}
 	}
