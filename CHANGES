@@ -4,6 +4,7 @@ pritunl-zero changelog
 <%= version %>
 
 Add cross origin domains whitelist to services
+Additional fixes on preventing session from reaching internal service (Security)
 
 Version 1.0.4018.44 2026-11-24
 ------------------------------
