@@ -1,6 +1,10 @@
 pritunl-zero changelog
 ======================
 
+<%= version %>
+
+Add cross origin domains whitelist to services
+
 Version 1.0.4018.44 2026-11-24
 ------------------------------
 
