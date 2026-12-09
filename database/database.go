@@ -221,6 +221,11 @@ func (d *Database) Settings() (coll *Collection) {
 	return
 }
 
+func (d *Database) Manifests() (coll *Collection) {
+	coll = d.GetCollection("manifests")
+	return
+}
+
 func (d *Database) Events() (coll *Collection) {
 	coll = d.getCollectionWeak("events")
 	return
@@ -228,6 +233,21 @@ func (d *Database) Events() (coll *Collection) {
 
 func (d *Database) Nodes() (coll *Collection) {
 	coll = d.GetCollection("nodes")
+	return
+}
+
+func (d *Database) Advisories() (coll *Collection) {
+	coll = d.GetCollection("advisories")
+	return
+}
+
+func (d *Database) AdvisoryResources() (coll *Collection) {
+	coll = d.GetCollection("advisory_resources")
+	return
+}
+
+func (d *Database) Vulnerabilities() (coll *Collection) {
+	coll = d.GetCollection("vulnerabilities")
 	return
 }
 
@@ -707,6 +727,140 @@ func addIndexes() (err error) {
 	}
 
 	index = &Index{
+		Collection: db.Manifests(),
+		Keys: &bson.D{
+			{"type", 1},
+			{"resource", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.Manifests(),
+		Keys: &bson.D{
+			{"timestamp", 1},
+		},
+		Expire: 6 * time.Hour,
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.Advisories(),
+		Keys: &bson.D{
+			{"reference", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.Advisories(),
+		Keys: &bson.D{
+			{"dismissed", 1},
+		},
+		Partial: &bson.M{
+			"dismissed": true,
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.AdvisoryResources(),
+		Keys: &bson.D{
+			{"reference", 1},
+			{"resource", 1},
+		},
+		Unique: true,
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.AdvisoryResources(),
+		Keys: &bson.D{
+			{"timestamp", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.AdvisoryResources(),
+		Keys: &bson.D{
+			{"reference", 1},
+			{"state", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.AdvisoryResources(),
+		Keys: &bson.D{
+			{"resource", 1},
+			{"state", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.AdvisoryResources(),
+		Keys: &bson.D{
+			{"dismissed", 1},
+		},
+		Partial: &bson.M{
+			"dismissed": true,
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.Vulnerabilities(),
+		Keys: &bson.D{
+			{"sync", 1},
+			{"refreshed", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
+		Collection: db.Advisories(),
+		Keys: &bson.D{
+			{"updated", 1},
+		},
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
 		Collection: db.Authorities(),
 		Keys: &bson.D{
 			{"host_tokens", 1},
@@ -1016,29 +1170,31 @@ func addIndexes() (err error) {
 		return
 	}
 
-	index = &Index{
-		Collection: db.EndpointsKmsg(),
-		Keys: &bson.D{
-			{"e", -1},
-			{"b", -1},
-			{"s", -1},
-		},
-	}
-	err = index.Create()
-	if err != nil {
-		return
-	}
+	if !IsTimeSeries("endpoints_kmsg") {
+		index = &Index{
+			Collection: db.EndpointsKmsg(),
+			Keys: &bson.D{
+				{"e", -1},
+				{"b", -1},
+				{"s", -1},
+			},
+		}
+		err = index.Create()
+		if err != nil {
+			return
+		}
 
-	index = &Index{
-		Collection: db.EndpointsKmsg(),
-		Keys: &bson.D{
-			{"t", 1},
-		},
-		Expire: 4320 * time.Hour,
-	}
-	err = index.Create()
-	if err != nil {
-		return
+		index = &Index{
+			Collection: db.EndpointsKmsg(),
+			Keys: &bson.D{
+				{"t", 1},
+			},
+			Expire: 4320 * time.Hour,
+		}
+		err = index.Create()
+		if err != nil {
+			return
+		}
 	}
 
 	return
