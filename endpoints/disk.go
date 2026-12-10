@@ -21,23 +21,25 @@ type Disk struct {
 }
 
 type Mount struct {
-	Path   string  `bson:"p" json:"p"`
-	Format string  `bson:"-" json:"f"`
-	Size   uint64  `bson:"-" json:"s"`
+	Mount  string  `bson:"p" json:"p"`
 	Used   float64 `bson:"u" json:"u"`
+	Size   uint64  `bson:"-" json:"s"`
+	Format string  `bson:"-" json:"f"`
 }
 
 type MountStatic struct {
-	Path   string `bson:"p" json:"p"`
-	Format string `bson:"f" json:"f"`
-	Size   uint64 `bson:"s" json:"s"`
+	Mount  string  `bson:"mount" json:"mount"`
+	Used   float64 `bson:"used" json:"used"`
+	Size   uint64  `bson:"size" json:"size"`
+	Format string  `bson:"format" json:"format"`
 }
 
 func ParseMount(mn *Mount) *MountStatic {
 	return &MountStatic{
-		Path:   mn.Path,
-		Format: mn.Format,
+		Mount:  mn.Mount,
+		Used:   mn.Used,
 		Size:   mn.Size,
+		Format: mn.Format,
 	}
 }
 
@@ -57,22 +59,28 @@ func (d *Disk) Format(id bson.ObjectID) time.Time {
 	d.Endpoint = id
 	d.Timestamp = d.Timestamp.UTC().Truncate(1 * time.Minute)
 	d.Id = GenerateId(id, d.Timestamp)
+	mounts := []*Mount{}
 	for _, mount := range d.Mounts {
-		mount.Path = utils.FilterPath(mount.Path)
+		if mount == nil {
+			continue
+		}
+		mount.Mount = utils.FilterPath(mount.Mount)
 		mount.Format = utils.FilterStr(mount.Format, 18)
+		mounts = append(mounts, mount)
 	}
+	d.Mounts = mounts
 	return d.Timestamp
 }
 
-func (d *Disk) StaticData() *bson.M {
+func (d *Disk) StaticData() bson.M {
 	mounts := []*MountStatic{}
 
 	for _, mount := range d.Mounts {
 		mounts = append(mounts, ParseMount(mount))
 	}
 
-	return &bson.M{
-		"data.mounts": mounts,
+	return bson.M{
+		"mounts": mounts,
 	}
 }
 
@@ -86,7 +94,7 @@ func (d *Disk) CheckAlerts(resources []*alert.Alert) (alerts []*Alert) {
 					alerts = []*Alert{
 						NewAlert(resource, fmt.Sprintf(
 							"Disk low on space %s (%.2f%%)",
-							mount.Path,
+							mount.Mount,
 							mount.Used,
 						)),
 					}
@@ -143,7 +151,7 @@ func GetDiskChartSingle(c context.Context, db *database.Database,
 
 		timestamp := doc.Timestamp.UnixMilli()
 		for _, mount := range doc.Mounts {
-			chart.Add(mount.Path, timestamp, mount.Used)
+			chart.Add(mount.Mount, timestamp, mount.Used)
 		}
 	}
 
