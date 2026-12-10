@@ -16,6 +16,10 @@ type Collection struct {
 	*mongo.Collection
 }
 
+func (c *Collection) IsTimeSeries() bool {
+	return timeSeriesEnabled[c.Name()]
+}
+
 func (c *Collection) FindOneId(id interface{}, data interface{}) (err error) {
 	err = c.FindOne(c.db, &bson.M{
 		"_id": id,
