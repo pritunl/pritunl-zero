@@ -1122,52 +1122,56 @@ func addIndexes() (err error) {
 		}
 	}
 
-	index = &Index{
-		Collection: db.EndpointsCheck(),
-		Keys: &bson.D{
-			{"c", 1},
-			{"t", 1},
-		},
-	}
-	err = index.Create()
-	if err != nil {
-		return
+	if !IsTimeSeries("endpoints_check") {
+		index = &Index{
+			Collection: db.EndpointsCheck(),
+			Keys: &bson.D{
+				{"c", 1},
+				{"t", 1},
+			},
+		}
+		err = index.Create()
+		if err != nil {
+			return
+		}
+
+		index = &Index{
+			Collection: db.EndpointsCheck(),
+			Keys: &bson.D{
+				{"t", 1},
+			},
+			Expire: 4320 * time.Hour,
+		}
+		err = index.Create()
+		if err != nil {
+			return
+		}
 	}
 
-	index = &Index{
-		Collection: db.EndpointsCheck(),
-		Keys: &bson.D{
-			{"t", 1},
-		},
-		Expire: 4320 * time.Hour,
-	}
-	err = index.Create()
-	if err != nil {
-		return
-	}
+	if !IsTimeSeries("endpoints_check_log") {
+		index = &Index{
+			Collection: db.EndpointsCheckLog(),
+			Keys: &bson.D{
+				{"c", -1},
+				{"t", -1},
+			},
+		}
+		err = index.Create()
+		if err != nil {
+			return
+		}
 
-	index = &Index{
-		Collection: db.EndpointsCheckLog(),
-		Keys: &bson.D{
-			{"c", -1},
-			{"t", -1},
-		},
-	}
-	err = index.Create()
-	if err != nil {
-		return
-	}
-
-	index = &Index{
-		Collection: db.EndpointsCheckLog(),
-		Keys: &bson.D{
-			{"t", 1},
-		},
-		Expire: 4320 * time.Hour,
-	}
-	err = index.Create()
-	if err != nil {
-		return
+		index = &Index{
+			Collection: db.EndpointsCheckLog(),
+			Keys: &bson.D{
+				{"t", 1},
+			},
+			Expire: 4320 * time.Hour,
+		}
+		err = index.Create()
+		if err != nil {
+			return
+		}
 	}
 
 	if !IsTimeSeries("endpoints_kmsg") {
