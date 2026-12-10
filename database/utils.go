@@ -65,6 +65,17 @@ func GetErrorCodes(err error) (errCodes []int) {
 			}
 		}
 		break
+	case mongo.BulkWriteException:
+		errCodes = []int{}
+		if err.WriteConcernError != nil {
+			errCodes = append(errCodes, err.WriteConcernError.Code)
+		}
+		if err.WriteErrors != nil {
+			for _, e := range err.WriteErrors {
+				errCodes = append(errCodes, e.Code)
+			}
+		}
+		break
 	case mongo.WriteErrors:
 		errCodes = []int{}
 		for _, e := range err {
