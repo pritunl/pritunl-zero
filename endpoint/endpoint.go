@@ -2,6 +2,7 @@ package endpoint
 
 import (
 	"bytes"
+	"compress/flate"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -9,6 +10,8 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"io"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,27 +27,37 @@ import (
 	"github.com/pritunl/pritunl-zero/database"
 	"github.com/pritunl/pritunl-zero/endpoints"
 	"github.com/pritunl/pritunl-zero/errortypes"
+	"github.com/pritunl/pritunl-zero/manifest"
 	"github.com/pritunl/pritunl-zero/node"
 	"github.com/pritunl/pritunl-zero/nonce"
 	"github.com/pritunl/pritunl-zero/settings"
+	"github.com/pritunl/pritunl-zero/telemetry"
 	"github.com/pritunl/pritunl-zero/utils"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/crypto/nacl/box"
 )
 
+const (
+	deflateType  = "deflate"
+	inflateLimit = 67108864
+)
+
 type Endpoint struct {
-	Id            bson.ObjectID `bson:"_id,omitempty" json:"id"`
-	Name          string        `bson:"name" json:"name"`
-	Username      string        `bson:"username" json:"username"`
-	Roles         []string      `bson:"roles" json:"roles"`
-	ClientKey     *ClientKey    `bson:"client_key" json:"client_key"`
-	ServerKey     *ServerKey    `bson:"server_key" json:"-"`
-	Info          *EndpointInfo `bson:"-" json:"info"`
-	HasClientKey  bool          `bson:"-" json:"has_client_key"`
-	Data          *Data         `bson:"data" json:"data"`
-	keyLoaded     bool          `bson:"-" json:"-"`
-	clientPubKey  [32]byte      `bson:"-" json:"-"`
-	serverPrivKey [32]byte      `bson:"-" json:"-"`
+	Id              bson.ObjectID `bson:"_id,omitempty" json:"id"`
+	Name            string        `bson:"name" json:"name"`
+	Username        string        `bson:"username" json:"username"`
+	Roles           []string      `bson:"roles" json:"roles"`
+	ClientKey       *ClientKey    `bson:"client_key" json:"client_key"`
+	ServerKey       *ServerKey    `bson:"server_key" json:"-"`
+	Info            *EndpointInfo `bson:"-" json:"info"`
+	HasClientKey    bool          `bson:"-" json:"has_client_key"`
+	Data            *Data         `bson:"data" json:"data"`
+	AdvisoryCount   int           `bson:"advisory_count" json:"advisory_count"`
+	AdvisoryMax     int           `bson:"advisory_max" json:"advisory_max"`
+	AdvisoryPending int           `bson:"advisory_pending" json:"advisory_pending"`
+	keyLoaded       bool          `bson:"-" json:"-"`
+	clientPubKey    [32]byte      `bson:"-" json:"-"`
+	serverPrivKey   [32]byte      `bson:"-" json:"-"`
 }
 
 type EndpointInfo struct {
@@ -58,17 +71,30 @@ type EndpointConf struct {
 }
 
 type Data struct {
-	Version        string     `bson:"version" json:"version"`
-	Hostname       string     `bson:"hostname" json:"hostname"`
-	Uptime         uint64     `bson:"uptime" json:"uptime"`
-	Platform       string     `bson:"platform" json:"platform"`
-	PackageUpdates int        `bson:"package_updates" json:"package_updates"`
-	Virtualization string     `bson:"virtualization" json:"virtualization"`
-	CpuCores       int        `bson:"cpu_cores" json:"cpu_cores"`
-	MemTotal       int        `bson:"mem_total" json:"mem_total"`
-	SwapTotal      int        `bson:"swap_total" json:"swap_total"`
-	HugeTotal      int        `bson:"huge_total" json:"huge_total"`
-	Mdadm          []*MdState `bson:"md_stat" json:"md_stat"`
+	Version        string                       `bson:"version" json:"version"`
+	Hostname       string                       `bson:"hostname" json:"hostname"`
+	Uptime         uint64                       `bson:"uptime" json:"uptime"`
+	Platform       string                       `bson:"platform" json:"platform"`
+	PackageUpdates int                          `bson:"package_updates" json:"package_updates"`
+	Virtualization string                       `bson:"virtualization" json:"virtualization"`
+	CpuCores       int                          `bson:"cpu_cores" json:"cpu_cores"`
+	MemTotal       int                          `bson:"mem_total" json:"mem_total"`
+	SwapTotal      int                          `bson:"swap_total" json:"swap_total"`
+	HugeTotal      int                          `bson:"huge_total" json:"huge_total"`
+	Mdadm          []*MdState                   `bson:"md_stat" json:"md_stat"`
+	Memory         float64                      `bson:"memory" json:"memory"`
+	Swap           float64                      `bson:"swap" json:"swap"`
+	HugePages      float64                      `bson:"hugepages" json:"hugepages"`
+	Load1          float64                      `bson:"load1" json:"load1"`
+	Load5          float64                      `bson:"load5" json:"load5"`
+	Load15         float64                      `bson:"load15" json:"load15"`
+	Kernel         string                       `bson:"kernel" json:"kernel"`
+	Processes      []string                     `bson:"processes" json:"processes"`
+	Modules        []string                     `bson:"modules" json:"modules"`
+	Ports          []string                     `bson:"ports" json:"ports"`
+	Disks          []*endpoints.DiskStatic      `bson:"disks" json:"disks"`
+	Mounts         []*endpoints.MountStatic     `bson:"mounts" json:"mounts"`
+	Interfaces     []*endpoints.InterfaceStatic `bson:"interfaces" json:"interfaces"`
 }
 
 type MdState struct {
@@ -517,9 +543,52 @@ func (e *Endpoint) InsertDoc(db *database.Database,
 		return
 	}
 
-	docType := docData[:sepIndex]
+	docType := string(docData[:sepIndex])
+	docData = docData[sepIndex+1:]
 
-	doc, err := UnmarshalDoc(string(docType), docData[sepIndex+1:])
+	if docType == deflateType {
+		docData, err = inflate(docData)
+		if err != nil {
+			logrus.WithFields(logrus.Fields{
+				"error": err,
+			}).Error("endpoint: Failed to inflate doc")
+			err = nil
+			return
+		}
+
+		sepIndex = bytes.Index(docData, []byte(":"))
+		if sepIndex == -1 {
+			logrus.WithFields(logrus.Fields{
+				"data_len": len(docData),
+			}).Error("endpoint: Failed to parse doc type")
+			return
+		}
+
+		docType = string(docData[:sepIndex])
+		docData = docData[sepIndex+1:]
+	}
+
+	if docType == endpoints.StateType {
+		ste := &endpoints.State{}
+
+		err = json.Unmarshal(docData, ste)
+		if err != nil {
+			logrus.WithFields(logrus.Fields{
+				"error": err,
+			}).Error("endpoint: Failed to unmarshal state")
+			err = nil
+			return
+		}
+
+		err = e.InsertState(db, ste)
+		if err != nil {
+			return
+		}
+
+		return
+	}
+
+	doc, err := UnmarshalDoc(docType, docData)
 	if err != nil {
 		logrus.WithFields(logrus.Fields{
 			"error": err,
@@ -534,9 +603,14 @@ func (e *Endpoint) InsertDoc(db *database.Database,
 	if staticData != nil && (!constants.Production ||
 		timestamp == timestamp.Truncate(5*time.Minute)) {
 
+		data := bson.M{}
+		for key, val := range staticData {
+			data["data."+key] = val
+		}
+
 		coll := db.Endpoints()
 		err = coll.UpdateId(e.Id, &bson.M{
-			"$set": staticData,
+			"$set": data,
 		})
 	}
 
@@ -573,6 +647,104 @@ func (e *Endpoint) InsertDoc(db *database.Database,
 			for _, alrt := range actAlrts {
 				go alertevent.New(e.Roles, e.Id, alrt.Name, e.Name, alrt.Resource,
 					alrt.Message, alrt.Level, alrt.Frequency)
+			}
+		}
+	}
+
+	return
+}
+
+func (e *Endpoint) InsertState(db *database.Database,
+	ste *endpoints.State) (err error) {
+
+	data := bson.M{}
+
+	var docs []endpoints.Doc
+	if len(ste.Metrics) > 0 {
+		docs, err = endpoints.InsertSamples(db, e.Id, ste.Metrics)
+		if err != nil {
+			return
+		}
+
+		latest := ste.Metrics[len(ste.Metrics)-1]
+		if latest != nil {
+			timestamp := latest.Timestamp.UTC().Truncate(1 * time.Minute)
+
+			if !constants.Production ||
+				timestamp == timestamp.Truncate(5*time.Minute) {
+
+				staticData := latest.StaticData()
+				for key, val := range staticData {
+					data["data."+key] = val
+				}
+			}
+		}
+	}
+
+	var components *telemetry.ComponentData
+	if ste.Components != nil {
+		components = validateComponents(db, e.Id, ste.Components)
+		data["data.processes"] = components.Processes
+		data["data.modules"] = components.Modules
+		data["data.ports"] = components.Ports
+	}
+
+	if len(data) > 0 {
+		coll := db.Endpoints()
+
+		err = coll.UpdateId(e.Id, &bson.M{
+			"$set": data,
+		})
+		if err != nil {
+			return
+		}
+	}
+
+	if ste.Updates != nil {
+		updts := validateUpdates(db, e.Id, ste.Updates)
+
+		err = manifest.UpsertEndpointUpdates(
+			db, e.Id, updts, components)
+		if err != nil {
+			return
+		}
+	}
+
+	if len(ste.Kmsg) > 0 {
+		kmsgs, er := endpoints.InsertKmsgs(db, e.Id, ste.Kmsg)
+		if er != nil {
+			err = er
+			return
+		}
+
+		for _, kmsg := range kmsgs {
+			docs = append(docs, kmsg)
+		}
+	}
+
+	if len(docs) > 0 {
+		alerts, er := e.GetAlerts(db)
+		if er != nil {
+			err = er
+			return
+		}
+
+		alrtsSet := set.NewSet()
+		for _, doc := range docs {
+			actAlrts := doc.CheckAlerts(alerts)
+			if actAlrts != nil && len(actAlrts) > 0 {
+				for _, alrt := range actAlrts {
+					alrtKey := fmt.Sprintf("%s-%d",
+						alrt.Resource, alrt.Frequency)
+					if alrtsSet.Contains(alrtKey) {
+						continue
+					}
+					alrtsSet.Add(alrtKey)
+
+					go alertevent.New(e.Roles, e.Id, alrt.Name, e.Name,
+						alrt.Resource, alrt.Message, alrt.Level,
+						alrt.Frequency)
+				}
 			}
 		}
 	}
@@ -640,6 +812,28 @@ func (e *Endpoint) GetLog(c context.Context, db *database.Database,
 	return
 }
 
+func inflate(data []byte) (inflated []byte, err error) {
+	reader := flate.NewReader(bytes.NewReader(data))
+	defer reader.Close()
+
+	inflated, err = io.ReadAll(io.LimitReader(reader, inflateLimit+1))
+	if err != nil {
+		err = &errortypes.ParseError{
+			errors.Wrap(err, "endpoint: Failed to inflate doc"),
+		}
+		return
+	}
+
+	if len(inflated) > inflateLimit {
+		err = &errortypes.ParseError{
+			errors.New("endpoint: Inflated doc exceeds limit"),
+		}
+		return
+	}
+
+	return
+}
+
 func UnmarshalDoc(docType string, docData []byte) (
 	doc endpoints.Doc, err error) {
 
@@ -651,6 +845,60 @@ func UnmarshalDoc(docType string, docData []byte) (
 			errors.Wrap(err, "endpoints: Failed to parse doc"),
 		}
 		return
+	}
+
+	return
+}
+
+func validateUpdates(db *database.Database, endptId bson.ObjectID,
+	updates []*telemetry.Update) (updts []*telemetry.Update) {
+
+	updts = []*telemetry.Update{}
+	invalid := 0
+	var lastErr error
+
+	for _, updt := range updates {
+		if updt == nil {
+			invalid += 1
+			continue
+		}
+
+		errData, err := updt.Validate(db)
+		if err != nil {
+			invalid += 1
+			lastErr = err
+			continue
+		}
+		if errData != nil {
+			invalid += 1
+			lastErr = errData.GetError()
+			continue
+		}
+
+		updts = append(updts, updt)
+	}
+
+	if invalid > 0 {
+		logrus.WithFields(logrus.Fields{
+			"endpoint": endptId.Hex(),
+			"count":    invalid,
+			"error":    lastErr,
+		}).Warn("endpoint: Skipped invalid updates")
+	}
+
+	return
+}
+
+func validateComponents(db *database.Database, endptId bson.ObjectID,
+	components *telemetry.ComponentData) (comps *telemetry.ComponentData) {
+
+	comps, invalid := components.Validate()
+
+	if invalid > 0 {
+		logrus.WithFields(logrus.Fields{
+			"endpoint": endptId.Hex(),
+			"count":    invalid,
+		}).Warn("endpoint: Skipped invalid components")
 	}
 
 	return
