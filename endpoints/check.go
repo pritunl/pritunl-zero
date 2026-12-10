@@ -2,7 +2,9 @@ package endpoints
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"time"
 
@@ -15,7 +17,7 @@ import (
 )
 
 type Check struct {
-	Id        bson.ObjectID `bson:"_id" json:"id"`
+	Id        bson.ObjectID `bson:"_id,omitempty" json:"id"`
 	Check     bson.ObjectID `bson:"c" json:"c"`
 	Endpoint  bson.ObjectID `bson:"e" json:"e"`
 	Timestamp time.Time     `bson:"t" json:"t"`
@@ -32,7 +34,7 @@ type Check struct {
 }
 
 type CheckLog struct {
-	Id        bson.ObjectID `bson:"_id" json:"id"`
+	Id        bson.ObjectID `bson:"_id,omitempty" json:"id"`
 	Check     bson.ObjectID `bson:"c" json:"c"`
 	Endpoint  bson.ObjectID `bson:"e" json:"e"`
 	Timestamp time.Time     `bson:"t" json:"t"`
@@ -57,10 +59,42 @@ func (d *Check) GetLogCollection(db *database.Database) *database.Collection {
 	return db.EndpointsCheckLog()
 }
 
+func (d *Check) generateId() bson.ObjectID {
+	var b [12]byte
+
+	hash := fnv.New64a()
+	hash.Write(d.Endpoint[:])
+	hash.Write(d.Check[:])
+	sum := hash.Sum(nil)
+
+	binary.BigEndian.PutUint32(b[0:4], uint32(d.Timestamp.Unix()))
+	copy(b[4:12], sum[:])
+
+	return b
+}
+
+func (d *Check) exists(db *database.Database,
+	coll *database.Collection) (exists bool, err error) {
+
+	count, err := coll.CountDocuments(db, &bson.M{
+		"c": d.Check,
+		"e": d.Endpoint,
+		"t": d.Timestamp,
+	}, options.Count().SetLimit(1))
+	if err != nil {
+		err = database.ParseError(err)
+		return
+	}
+
+	exists = count > 0
+
+	return
+}
+
 func (d *Check) Format(id bson.ObjectID) time.Time {
 	d.Endpoint = id
 	d.Timestamp = d.Timestamp.UTC().Truncate(10 * time.Second)
-	d.Id = GenerateId(id, d.Timestamp)
+	d.Id = d.generateId()
 
 	if d.TargetsIn == nil {
 		d.TargetsIn = []string{}
@@ -102,7 +136,7 @@ func (d *Check) Format(id bson.ObjectID) time.Time {
 	return d.Timestamp
 }
 
-func (d *Check) StaticData() *bson.M {
+func (d *Check) StaticData() bson.M {
 	return nil
 }
 
@@ -134,6 +168,34 @@ func (d *Check) CheckAlerts(resources []*alert.Alert) (alerts []*Alert) {
 func (d *Check) Handle(db *database.Database) (handled, checkAlerts bool,
 	err error) {
 
+	chck, err := check.Get(db, d.Check)
+	if err != nil {
+		if _, ok := err.(*database.NotFoundError); ok {
+			err = nil
+			handled = true
+		}
+		return
+	}
+
+	d.checkName = chck.Name
+
+	coll := d.GetCollection(db)
+
+	if coll.IsTimeSeries() {
+		exists, e := d.exists(db, coll)
+		if e != nil {
+			err = e
+			return
+		}
+
+		if exists {
+			handled = true
+			return
+		}
+
+		d.Id = bson.NilObjectID
+	}
+
 	if d.TargetsDown == 0 {
 		return
 	}
@@ -150,14 +212,27 @@ func (d *Check) Handle(db *database.Database) (handled, checkAlerts bool,
 	}
 
 	doc := &CheckLog{
-		Id:        d.Id,
 		Check:     d.Check,
 		Endpoint:  d.Endpoint,
 		Timestamp: d.Timestamp,
 		Log:       log,
 	}
 
-	coll := d.GetLogCollection(db)
+	coll = d.GetLogCollection(db)
+
+	if coll.IsTimeSeries() {
+		exists, e := d.exists(db, coll)
+		if e != nil {
+			err = e
+			return
+		}
+
+		if exists {
+			return
+		}
+	} else {
+		doc.Id = d.generateId()
+	}
 
 	_, err = coll.InsertOne(db, doc)
 	if err != nil {
