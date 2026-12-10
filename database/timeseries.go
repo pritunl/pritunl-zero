@@ -13,6 +13,11 @@ var metricsCollections = []string{
 	"endpoints_disk",
 	"endpoints_diskio",
 	"endpoints_network",
+	"endpoints_kmsg",
+}
+
+var metricsExpire = map[string]time.Duration{
+	"endpoints_kmsg": 4320 * time.Hour,
 }
 
 var (
@@ -24,6 +29,11 @@ func IsTimeSeries(name string) bool {
 }
 
 func createTimeSeries(db *Database, name string) (created bool, err error) {
+	expire := 2160 * time.Hour
+	if nameExpire, ok := metricsExpire[name]; ok {
+		expire = nameExpire
+	}
+
 	err = db.database.RunCommand(
 		db,
 		bson.D{
@@ -33,7 +43,7 @@ func createTimeSeries(db *Database, name string) (created bool, err error) {
 				{"metaField", "e"},
 				{"granularity", "minutes"},
 			}},
-			{"expireAfterSeconds", int64(2160 * time.Hour / time.Second)},
+			{"expireAfterSeconds", int64(expire / time.Second)},
 		},
 	).Err()
 	if err != nil {
