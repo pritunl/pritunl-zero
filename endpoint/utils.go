@@ -4,6 +4,7 @@ import (
 	"github.com/pritunl/mongo-go-driver/v2/bson"
 	"github.com/pritunl/mongo-go-driver/v2/mongo/options"
 	"github.com/pritunl/pritunl-zero/database"
+	"github.com/pritunl/pritunl-zero/manifest"
 )
 
 func Get(db *database.Database, endpointId bson.ObjectID) (
@@ -130,8 +131,17 @@ func GetAllPaged(db *database.Database, query *bson.M,
 		options.Find().
 			SetSort(bson.D{{"name", 1}}).
 			SetSkip(skip).
-			SetLimit(pageCount),
+			SetLimit(pageCount).
+			SetProjection(&bson.M{
+				"data.processes": 0,
+				"data.modules":   0,
+				"data.ports":     0,
+			}),
 	)
+	if err != nil {
+		err = database.ParseError(err)
+		return
+	}
 	defer cursor.Close(db)
 
 	for cursor.Next(db) {
@@ -155,79 +165,10 @@ func GetAllPaged(db *database.Database, query *bson.M,
 	return
 }
 
-func RemoveData(db *database.Database, endpointId bson.ObjectID) (
-	err error) {
-
-	coll := db.EndpointsSystem()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	coll = db.EndpointsLoad()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	coll = db.EndpointsDisk()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	coll = db.EndpointsDiskIo()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	coll = db.EndpointsNetwork()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	coll = db.EndpointsCheck()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	coll = db.EndpointsCheckLog()
-	_, err = coll.DeleteMany(db, &bson.M{
-		"e": endpointId,
-	})
-	if err != nil {
-		err = database.ParseError(err)
-		return
-	}
-
-	return
-}
-
 func Remove(db *database.Database,
 	endpointId bson.ObjectID) (err error) {
 
-	err = RemoveData(db, endpointId)
+	err = manifest.RemoveResource(db, endpointId)
 	if err != nil {
 		return
 	}
@@ -251,7 +192,7 @@ func RemoveMulti(db *database.Database, endpointIds []bson.ObjectID) (
 	coll := db.Endpoints()
 
 	for _, endpointId := range endpointIds {
-		err = RemoveData(db, endpointId)
+		err = manifest.RemoveResource(db, endpointId)
 		if err != nil {
 			return
 		}
