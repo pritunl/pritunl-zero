@@ -20,7 +20,7 @@ type DiskIo struct {
 }
 
 type DiskIoDisk struct {
-	Name       string `bson:"n" json:"n"`
+	Node       string `bson:"n" json:"n"`
 	BytesRead  uint64 `bson:"br" json:"br"`
 	BytesWrite uint64 `bson:"bw" json:"bw"`
 	CountRead  uint64 `bson:"cr" json:"cr"`
@@ -31,18 +31,18 @@ type DiskIoDisk struct {
 }
 
 type DiskStatic struct {
-	Name string `bson:"n" json:"n"`
+	Node string `bson:"node" json:"node"`
 }
 
 func ParseDisk(i *DiskIoDisk) *DiskStatic {
 	return &DiskStatic{
-		Name: i.Name,
+		Node: i.Node,
 	}
 }
 
 type DiskIoAgg struct {
 	Id struct {
-		Disk      string `bson:"n"`
+		Node      string `bson:"n"`
 		Timestamp int64  `bson:"t"`
 	} `bson:"_id"`
 	BytesRead  uint64 `bson:"br"`
@@ -62,21 +62,27 @@ func (d *DiskIo) Format(id bson.ObjectID) time.Time {
 	d.Endpoint = id
 	d.Timestamp = d.Timestamp.UTC().Truncate(1 * time.Minute)
 	d.Id = GenerateId(id, d.Timestamp)
+	disks := []*DiskIoDisk{}
 	for _, dsk := range d.Disks {
-		dsk.Name = utils.FilterStr(dsk.Name, 32)
+		if dsk == nil {
+			continue
+		}
+		dsk.Node = utils.FilterStr(dsk.Node, 32)
+		disks = append(disks, dsk)
 	}
+	d.Disks = disks
 	return d.Timestamp
 }
 
-func (d *DiskIo) StaticData() *bson.M {
+func (d *DiskIo) StaticData() bson.M {
 	disks := []*DiskStatic{}
 
 	for _, dsk := range d.Disks {
 		disks = append(disks, ParseDisk(dsk))
 	}
 
-	return &bson.M{
-		"data.disks": disks,
+	return bson.M{
+		"disks": disks,
 	}
 }
 
@@ -130,13 +136,13 @@ func GetDiskIoChartSingle(c context.Context, db *database.Database,
 		for _, dsk := range doc.Disks {
 			timestamp := doc.Timestamp.UnixMilli()
 
-			chart.Add(dsk.Name+"-br", timestamp, dsk.BytesRead)
-			chart.Add(dsk.Name+"-bw", timestamp, dsk.BytesWrite)
-			//chart.Add(dsk.Name+"-cr", timestamp, dsk.CountRead)
-			//chart.Add(dsk.Name+"-cw", timestamp, dsk.CountWrite)
-			chart.Add(dsk.Name+"-tr", timestamp, dsk.TimeRead)
-			chart.Add(dsk.Name+"-tw", timestamp, dsk.TimeWrite)
-			chart.Add(dsk.Name+"-ti", timestamp, dsk.TimeIo)
+			chart.Add(dsk.Node+"-br", timestamp, dsk.BytesRead)
+			chart.Add(dsk.Node+"-bw", timestamp, dsk.BytesWrite)
+			//chart.Add(dsk.Node+"-cr", timestamp, dsk.CountRead)
+			//chart.Add(dsk.Node+"-cw", timestamp, dsk.CountWrite)
+			chart.Add(dsk.Node+"-tr", timestamp, dsk.TimeRead)
+			chart.Add(dsk.Node+"-tw", timestamp, dsk.TimeWrite)
+			chart.Add(dsk.Node+"-ti", timestamp, dsk.TimeIo)
 		}
 	}
 
@@ -246,13 +252,13 @@ func GetDiskIoChart(c context.Context, db *database.Database,
 			return
 		}
 
-		chart.Add(doc.Id.Disk+"-br", doc.Id.Timestamp, doc.BytesRead)
-		chart.Add(doc.Id.Disk+"-bw", doc.Id.Timestamp, doc.BytesWrite)
-		//chart.Add(doc.Id.Disk+"-cr", doc.Id.Timestamp, doc.CountRead)
-		//chart.Add(doc.Id.Disk+"-cw", doc.Id.Timestamp, doc.CountWrite)
-		chart.Add(doc.Id.Disk+"-tr", doc.Id.Timestamp, doc.TimeRead)
-		chart.Add(doc.Id.Disk+"-tw", doc.Id.Timestamp, doc.TimeWrite)
-		chart.Add(doc.Id.Disk+"-ti", doc.Id.Timestamp, doc.TimeIo)
+		chart.Add(doc.Id.Node+"-br", doc.Id.Timestamp, doc.BytesRead)
+		chart.Add(doc.Id.Node+"-bw", doc.Id.Timestamp, doc.BytesWrite)
+		//chart.Add(doc.Id.Node+"-cr", doc.Id.Timestamp, doc.CountRead)
+		//chart.Add(doc.Id.Node+"-cw", doc.Id.Timestamp, doc.CountWrite)
+		chart.Add(doc.Id.Node+"-tr", doc.Id.Timestamp, doc.TimeRead)
+		chart.Add(doc.Id.Node+"-tw", doc.Id.Timestamp, doc.TimeWrite)
+		chart.Add(doc.Id.Node+"-ti", doc.Id.Timestamp, doc.TimeIo)
 	}
 
 	err = cursor.Err()
