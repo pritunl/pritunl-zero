@@ -38,8 +38,12 @@ func (d *Load) Format(id bson.ObjectID) time.Time {
 	return d.Timestamp
 }
 
-func (d *Load) StaticData() *bson.M {
-	return nil
+func (d *Load) StaticData() bson.M {
+	return bson.M{
+		"load1":  d.Load1,
+		"load5":  d.Load5,
+		"load15": d.Load15,
+	}
 }
 
 func (d *Load) CheckAlerts(resources []*alert.Alert) (alerts []*Alert) {
