@@ -34,7 +34,7 @@ type Interface struct {
 }
 
 type InterfaceStatic struct {
-	Name string `bson:"n" json:"n"`
+	Name string `bson:"name" json:"name"`
 }
 
 func ParseInterface(i *Interface) *InterfaceStatic {
@@ -68,21 +68,27 @@ func (d *Network) Format(id bson.ObjectID) time.Time {
 	d.Endpoint = id
 	d.Timestamp = d.Timestamp.UTC().Truncate(1 * time.Minute)
 	d.Id = GenerateId(id, d.Timestamp)
+	ifaces := []*Interface{}
 	for _, iface := range d.Interfaces {
+		if iface == nil {
+			continue
+		}
 		iface.Name = utils.FilterStr(iface.Name, 32)
+		ifaces = append(ifaces, iface)
 	}
+	d.Interfaces = ifaces
 	return d.Timestamp
 }
 
-func (d *Network) StaticData() *bson.M {
+func (d *Network) StaticData() bson.M {
 	ifaces := []*InterfaceStatic{}
 
 	for _, iface := range d.Interfaces {
 		ifaces = append(ifaces, ParseInterface(iface))
 	}
 
-	return &bson.M{
-		"data.interfaces": ifaces,
+	return bson.M{
+		"interfaces": ifaces,
 	}
 }
 
