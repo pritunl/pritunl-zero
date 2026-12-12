@@ -20,7 +20,7 @@ const (
 type Doc interface {
 	GetCollection(*database.Database) *database.Collection
 	Format(bson.ObjectID) time.Time
-	StaticData() *bson.M
+	StaticData() bson.M
 	CheckAlerts(resources []*alert.Alert) []*Alert
 	Handle(*database.Database) (bool, bool, error)
 }
