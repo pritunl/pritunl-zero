@@ -9,6 +9,7 @@ import (
 	"github.com/pritunl/mongo-go-driver/v2/mongo/options"
 	"github.com/pritunl/pritunl-zero/alert"
 	"github.com/pritunl/pritunl-zero/database"
+	"github.com/pritunl/pritunl-zero/utils"
 )
 
 type System struct {
@@ -22,6 +23,7 @@ type System struct {
 	Virtualization string           `bson:"-" json:"v"`
 	Platform       string           `bson:"-" json:"p"`
 	PackageUpdates int              `bson:"-" json:"pu"`
+	Kernel         string           `bson:"-" json:"kr"`
 	Processes      uint64           `bson:"pc" json:"pc"`
 	CpuCores       int              `bson:"-" json:"cc"`
 	CpuUsage       float64          `bson:"cu" json:"cu"`
@@ -59,22 +61,34 @@ func (d *System) Format(id bson.ObjectID) time.Time {
 	d.Endpoint = id
 	d.Timestamp = d.Timestamp.UTC().Truncate(1 * time.Minute)
 	d.Id = GenerateId(id, d.Timestamp)
+	mdStat := []*SystemMdState{}
+	for _, md := range d.MdStat {
+		if md == nil {
+			continue
+		}
+		mdStat = append(mdStat, md)
+	}
+	d.MdStat = mdStat
 	return d.Timestamp
 }
 
-func (d *System) StaticData() *bson.M {
-	return &bson.M{
-		"data.version":         d.Version,
-		"data.hostname":        d.Hostname,
-		"data.uptime":          d.Uptime,
-		"data.virtualization":  d.Virtualization,
-		"data.platform":        d.Platform,
-		"data.package_updates": d.PackageUpdates,
-		"data.cpu_cores":       d.CpuCores,
-		"data.mem_total":       d.MemTotal,
-		"data.swap_total":      d.SwapTotal,
-		"data.huge_total":      d.HugeTotal,
-		"data.md_stat":         d.MdStat,
+func (d *System) StaticData() bson.M {
+	return bson.M{
+		"version":         d.Version,
+		"hostname":        d.Hostname,
+		"uptime":          d.Uptime,
+		"virtualization":  d.Virtualization,
+		"platform":        d.Platform,
+		"package_updates": d.PackageUpdates,
+		"cpu_cores":       d.CpuCores,
+		"mem_total":       d.MemTotal,
+		"swap_total":      d.SwapTotal,
+		"huge_total":      d.HugeTotal,
+		"md_stat":         d.MdStat,
+		"kernel":          utils.FilterStr(d.Kernel, 64),
+		"memory":          d.MemUsage,
+		"swap":            d.SwapUsage,
+		"hugepages":       d.HugeUsage,
 	}
 }
 
@@ -88,7 +102,7 @@ func (d *System) CheckAlerts(resources []*alert.Alert) (alerts []*Alert) {
 				alerts = []*Alert{
 					NewAlert(resource, fmt.Sprintf(
 						"System cpu high usage (%.2f%%)",
-						d.MemUsage,
+						d.CpuUsage,
 					)),
 				}
 			}
@@ -114,11 +128,11 @@ func (d *System) CheckAlerts(resources []*alert.Alert) (alerts []*Alert) {
 			}
 			break
 		case alert.SystemHugePagesLevel:
-			if d.SwapUsage > float64(resource.ValueInt) {
+			if d.HugeUsage > float64(resource.ValueInt) {
 				alerts = []*Alert{
 					NewAlert(resource, fmt.Sprintf(
 						"System low on hugepages (%.2f%%)",
-						d.SwapUsage,
+						d.HugeUsage,
 					)),
 				}
 			}
