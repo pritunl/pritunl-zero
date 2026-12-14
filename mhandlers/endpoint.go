@@ -11,6 +11,7 @@ import (
 	"github.com/dropbox/godropbox/errors"
 	"github.com/gin-gonic/gin"
 	"github.com/pritunl/mongo-go-driver/v2/bson"
+	"github.com/pritunl/pritunl-zero/aggregate"
 	"github.com/pritunl/pritunl-zero/alert"
 	"github.com/pritunl/pritunl-zero/check"
 	"github.com/pritunl/pritunl-zero/database"
@@ -259,11 +260,13 @@ func endpointsGet(c *gin.Context) {
 
 	alertsMap, err := alert.GetRolesMapped(db, rolesSet)
 	if err != nil {
+		utils.AbortWithError(c, 500, err)
 		return
 	}
 
 	checksMap, err := check.GetRolesMapped(db, rolesSet)
 	if err != nil {
+		utils.AbortWithError(c, 500, err)
 		return
 	}
 
@@ -352,4 +355,40 @@ func endpointLogGet(c *gin.Context) {
 	}
 
 	c.JSON(200, data)
+}
+
+func endpointAdvisoryGet(c *gin.Context) {
+	db := c.MustGet("db").(*database.Database)
+
+	endpointId, ok := utils.ParseObjectId(c.Param("endpoint_id"))
+	if !ok {
+		utils.AbortWithStatus(c, 400)
+		return
+	}
+
+	advisories, err := aggregate.GetResourceAdvisories(db, endpointId)
+	if err != nil {
+		utils.AbortWithError(c, 500, err)
+		return
+	}
+
+	c.JSON(200, advisories)
+}
+
+func endpointDataGet(c *gin.Context) {
+	db := c.MustGet("db").(*database.Database)
+
+	endpointId, ok := utils.ParseObjectId(c.Param("endpoint_id"))
+	if !ok {
+		utils.AbortWithStatus(c, 400)
+		return
+	}
+
+	endpt, err := endpoint.Get(db, endpointId)
+	if err != nil {
+		utils.AbortWithError(c, 500, err)
+		return
+	}
+
+	c.JSON(200, endpt.Data)
 }
