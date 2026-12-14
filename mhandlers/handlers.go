@@ -99,12 +99,24 @@ func Register(engine *gin.Engine) {
 	csrfGroup.POST("/device/:resource_id/webauthn/register",
 		deviceWanRegisterPost)
 
+	csrfGroup.GET("/advisory", advisoriesGet)
+	csrfGroup.GET("/advisory/:advisory_id", advisoryGet)
+	csrfGroup.GET("/advisory/:advisory_id/detail", advisoryDetailGet)
+	csrfGroup.PUT("/advisory", advisoriesPut)
+	csrfGroup.PUT("/advisory/:advisory_id", advisoryPut)
+	csrfGroup.PUT("/advisory/:advisory_id/vulnerability/:vulnerability_id",
+		advisoryVulnerabilityPut)
+	csrfGroup.DELETE("/advisory", advisoriesDelete)
+	csrfGroup.DELETE("/advisory/:advisory_id", advisoryDelete)
+
 	csrfGroup.GET("/endpoint", endpointsGet)
 	csrfGroup.PUT("/endpoint/:endpoint_id", endpointPut)
 	csrfGroup.POST("/endpoint", endpointPost)
 	csrfGroup.DELETE("/endpoint", endpointsDelete)
 	csrfGroup.DELETE("/endpoint/:endpoint_id", endpointDelete)
+	csrfGroup.GET("/endpoint/:endpoint_id/advisory", endpointAdvisoryGet)
 	csrfGroup.GET("/endpoint/:endpoint_id/chart", endpointChartGet)
+	csrfGroup.GET("/endpoint/:endpoint_id/data", endpointDataGet)
 	csrfGroup.GET("/endpoint/:endpoint_id/log", endpointLogGet)
 
 	dbGroup.PUT("/endpoint/:endpoint_id/register",
