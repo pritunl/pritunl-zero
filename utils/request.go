@@ -17,6 +17,7 @@ import (
 	"github.com/pritunl/mongo-go-driver/v2/bson"
 	"github.com/pritunl/pritunl-zero/errortypes"
 	"github.com/sirupsen/logrus"
+	"golang.org/x/net/http/httpguts"
 )
 
 var (
@@ -249,31 +250,6 @@ func CloneHeader(src http.Header) (dst http.Header) {
 	return dst
 }
 
-func MatchWildcardDomain(domain, host string) bool {
-	if !strings.HasPrefix(domain, "*.") {
-		return false
-	}
-
-	suffix := domain[1:]
-	if len(host) <= len(suffix) || !strings.HasSuffix(host, suffix) {
-		return false
-	}
-
-	if host[0] == '.' || strings.Contains(host, "..") {
-		return false
-	}
-
-	for _, c := range host[:len(host)-len(suffix)] {
-		if (c < 'a' || c > 'z') && (c < '0' || c > '9') &&
-			c != '-' && c != '.' {
-
-			return false
-		}
-	}
-
-	return true
-}
-
 func GetLocation(r *http.Request, domains []string) string {
 	host := ""
 
@@ -283,17 +259,14 @@ func GetLocation(r *http.Request, domains []string) string {
 		host = r.URL.Host
 	}
 
-	if host != "" {
+	if host != "" && httpguts.ValidHostHeader(host) {
 		for _, domain := range domains {
-			if domain == host {
+			if strings.HasPrefix(domain, "*.") {
+				if Match(domain, host) {
+					return "https://" + host
+				}
+			} else if domain == host {
 				return "https://" + domain
-			}
-		}
-
-		host = strings.ToLower(host)
-		for _, domain := range domains {
-			if MatchWildcardDomain(domain, host) {
-				return "https://" + host
 			}
 		}
 	}
