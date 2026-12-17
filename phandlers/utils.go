@@ -23,17 +23,14 @@ func getRedirectPath(c *gin.Context, srvc *service.Service,
 	redirectHost := ""
 	if host != "" {
 		for _, domain := range srvc.Domains {
-			if domain.Domain == host {
-				redirectHost = domain.Domain
-			}
-		}
-
-		if redirectHost == "" {
-			host = strings.ToLower(host)
-			for _, domain := range srvc.Domains {
-				if utils.MatchWildcardDomain(domain.Domain, host) {
+			if strings.Contains(domain.Domain, "*") {
+				if utils.Match(domain.Domain, host) {
 					redirectHost = host
+					break
 				}
+			} else if domain.Domain == host {
+				redirectHost = domain.Domain
+				break
 			}
 		}
 	}
