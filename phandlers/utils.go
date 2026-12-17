@@ -2,10 +2,12 @@ package phandlers
 
 import (
 	"net/url"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pritunl/pritunl-zero/service"
 	"github.com/pritunl/pritunl-zero/settings"
+	"github.com/pritunl/pritunl-zero/utils"
 )
 
 func getRedirectPath(c *gin.Context, srvc *service.Service,
@@ -23,6 +25,15 @@ func getRedirectPath(c *gin.Context, srvc *service.Service,
 		for _, domain := range srvc.Domains {
 			if domain.Domain == host {
 				redirectHost = domain.Domain
+			}
+		}
+
+		if redirectHost == "" {
+			host = strings.ToLower(host)
+			for _, domain := range srvc.Domains {
+				if utils.MatchWildcardDomain(domain.Domain, host) {
+					redirectHost = host
+				}
 			}
 		}
 	}

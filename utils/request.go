@@ -249,6 +249,31 @@ func CloneHeader(src http.Header) (dst http.Header) {
 	return dst
 }
 
+func MatchWildcardDomain(domain, host string) bool {
+	if !strings.HasPrefix(domain, "*.") {
+		return false
+	}
+
+	suffix := domain[1:]
+	if len(host) <= len(suffix) || !strings.HasSuffix(host, suffix) {
+		return false
+	}
+
+	if host[0] == '.' || strings.Contains(host, "..") {
+		return false
+	}
+
+	for _, c := range host[:len(host)-len(suffix)] {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') &&
+			c != '-' && c != '.' {
+
+			return false
+		}
+	}
+
+	return true
+}
+
 func GetLocation(r *http.Request, domains []string) string {
 	host := ""
 
@@ -264,10 +289,17 @@ func GetLocation(r *http.Request, domains []string) string {
 				return "https://" + domain
 			}
 		}
+
+		host = strings.ToLower(host)
+		for _, domain := range domains {
+			if MatchWildcardDomain(domain, host) {
+				return "https://" + host
+			}
+		}
 	}
 
 	for _, domain := range domains {
-		if domain != "" {
+		if domain != "" && !strings.Contains(domain, "*") {
 			return "https://" + domain
 		}
 	}
