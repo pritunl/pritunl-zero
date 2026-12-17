@@ -542,6 +542,18 @@ func addIndexes() (err error) {
 	}
 
 	index = &Index{
+		Collection: db.Tokens(),
+		Keys: &bson.D{
+			{"timestamp", 1},
+		},
+		Expire: 15 * time.Minute,
+	}
+	err = index.Create()
+	if err != nil {
+		return
+	}
+
+	index = &Index{
 		Collection: db.CsrfTokens(),
 		Keys: &bson.D{
 			{"timestamp", 1},
