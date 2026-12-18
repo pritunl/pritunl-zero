@@ -5,7 +5,7 @@ import (
 )
 
 const (
-	Version         = "1.0.4032.90"
+	Version         = "1.2.4042.89"
 	DatabaseVersion = 1
 	ConfPath        = "/etc/pritunl-zero.json"
 	LogPath         = "/var/log/pritunl-zero.log"

@@ -1,7 +1,8 @@
 pritunl-zero changelog
 ======================
 
-<%= version %>
+Version 1.2.4042.89 2026-12-18
+------------------------------
 
 Add endpoint security advisories
 
