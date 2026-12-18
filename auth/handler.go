@@ -67,10 +67,12 @@ func Request(c *gin.Context, typ string) {
 	db := c.MustGet("db").(*database.Database)
 
 	domains := []string{}
+	srvcId := bson.NilObjectID
 
 	switch typ {
 	case Service:
 		srvc := c.MustGet("service").(*service.Service)
+		srvcId = srvc.Id
 		for _, domain := range srvc.Domains {
 			domains = append(domains, domain.Domain)
 		}
@@ -97,7 +99,7 @@ func Request(c *gin.Context, typ string) {
 	query := vals.Encode()
 
 	if id == Google {
-		redirect, err := GoogleRequest(db, loc, query)
+		redirect, err := GoogleRequest(db, loc, query, typ, srvcId)
 		if err != nil {
 			utils.AbortWithError(c, 500, err)
 			return
@@ -129,7 +131,8 @@ func Request(c *gin.Context, typ string) {
 
 		switch provider.Type {
 		case Azure:
-			redirect, err := AzureRequest(db, loc, query, provider)
+			redirect, err := AzureRequest(
+				db, loc, query, typ, srvcId, provider)
 			if err != nil {
 				utils.AbortWithError(c, 500, err)
 				return
@@ -138,7 +141,8 @@ func Request(c *gin.Context, typ string) {
 			c.Redirect(302, redirect)
 			return
 		case AuthZero:
-			redirect, err := AuthZeroRequest(db, loc, query, provider)
+			redirect, err := AuthZeroRequest(
+				db, loc, query, typ, srvcId, provider)
 			if err != nil {
 				utils.AbortWithError(c, 500, err)
 				return
@@ -147,7 +151,8 @@ func Request(c *gin.Context, typ string) {
 			c.Redirect(302, redirect)
 			return
 		case OneLogin, Okta, JumpCloud:
-			body, err := SamlRequest(db, loc, query, provider)
+			body, err := SamlRequest(
+				db, loc, query, typ, srvcId, provider)
 			if err != nil {
 				utils.AbortWithError(c, 500, err)
 				return
@@ -161,8 +166,8 @@ func Request(c *gin.Context, typ string) {
 	utils.AbortWithStatus(c, 404)
 }
 
-func Callback(db *database.Database, sig, query string) (
-	usr *user.User, tokn *Token, errAudit audit.Fields,
+func Callback(db *database.Database, typ string, srvcId bson.ObjectID,
+	sig, query string) (usr *user.User, tokn *Token, errAudit audit.Fields,
 	errData *errortypes.ErrorData, err error) {
 
 	params, err := url.ParseQuery(query)
@@ -183,6 +188,13 @@ func Callback(db *database.Database, sig, query string) (
 				errors.Wrap(err, "auth: Invalid state"),
 			}
 			break
+		}
+		return
+	}
+
+	if !tokn.MatchSource(typ, srvcId) {
+		err = &InvalidState{
+			errors.New("auth: State source mismatch"),
 		}
 		return
 	}
