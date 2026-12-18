@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dropbox/godropbox/errors"
+	"github.com/pritunl/mongo-go-driver/v2/bson"
 	"github.com/pritunl/pritunl-zero/database"
 	"github.com/pritunl/pritunl-zero/errortypes"
 	"github.com/pritunl/pritunl-zero/settings"
@@ -22,8 +23,8 @@ const (
 	Google = "google"
 )
 
-func GoogleRequest(db *database.Database, location, query string) (
-	redirect string, err error) {
+func GoogleRequest(db *database.Database, location, query, source string,
+	srvcId bson.ObjectID) (redirect string, err error) {
 
 	coll := db.Tokens()
 
@@ -96,6 +97,8 @@ func GoogleRequest(db *database.Database, location, query string) (
 		Type:      Google,
 		Secret:    secret,
 		Timestamp: time.Now(),
+		Source:    source,
+		Service:   srvcId,
 		Query:     query,
 	}
 
