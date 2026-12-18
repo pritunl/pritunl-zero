@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dropbox/godropbox/errors"
+	"github.com/pritunl/mongo-go-driver/v2/bson"
 	"github.com/pritunl/pritunl-zero/database"
 	"github.com/pritunl/pritunl-zero/errortypes"
 	"github.com/pritunl/pritunl-zero/settings"
@@ -38,8 +39,9 @@ func azureGetUrls(provider *settings.Provider) (loginUrl, graphUrl string) {
 	return
 }
 
-func AzureRequest(db *database.Database, location, query string,
-	provider *settings.Provider) (redirect string, err error) {
+func AzureRequest(db *database.Database, location, query, source string,
+	srvcId bson.ObjectID, provider *settings.Provider) (
+	redirect string, err error) {
 
 	coll := db.Tokens()
 
@@ -121,6 +123,8 @@ func AzureRequest(db *database.Database, location, query string,
 		Secret:    secret,
 		Timestamp: time.Now(),
 		Provider:  provider.Id,
+		Source:    source,
+		Service:   srvcId,
 		Query:     query,
 	}
 
