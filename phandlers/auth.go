@@ -409,7 +409,8 @@ func authCallbackGet(c *gin.Context) {
 		return
 	}
 
-	usr, tokn, errAudit, errData, err := auth.Callback(db, sig, query)
+	usr, tokn, errAudit, errData, err := auth.Callback(
+		db, auth.Service, srvc.Id, sig, query)
 	if err != nil {
 		switch err.(type) {
 		case *auth.InvalidState:
