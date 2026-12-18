@@ -450,7 +450,8 @@ func authCallbackGet(c *gin.Context) {
 	sig := c.Query("sig")
 	query := strings.Split(c.Request.URL.RawQuery, "&sig=")[0]
 
-	usr, tokn, errAudit, errData, err := auth.Callback(db, sig, query)
+	usr, tokn, errAudit, errData, err := auth.Callback(
+		db, auth.User, bson.NilObjectID, sig, query)
 	if err != nil {
 		switch err.(type) {
 		case *auth.InvalidState:
