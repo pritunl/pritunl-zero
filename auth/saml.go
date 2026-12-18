@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dropbox/godropbox/errors"
+	"github.com/pritunl/mongo-go-driver/v2/bson"
 	"github.com/pritunl/pritunl-zero/database"
 	"github.com/pritunl/pritunl-zero/errortypes"
 	"github.com/pritunl/pritunl-zero/settings"
@@ -19,8 +20,9 @@ const (
 	Okta     = "okta"
 )
 
-func SamlRequest(db *database.Database, location, query string,
-	provider *settings.Provider) (body []byte, err error) {
+func SamlRequest(db *database.Database, location, query, source string,
+	srvcId bson.ObjectID, provider *settings.Provider) (
+	body []byte, err error) {
 
 	if provider.Type != OneLogin && provider.Type != Okta &&
 		provider.Type != JumpCloud {
@@ -108,6 +110,8 @@ func SamlRequest(db *database.Database, location, query string,
 		Secret:    secret,
 		Timestamp: time.Now(),
 		Provider:  provider.Id,
+		Source:    source,
+		Service:   srvcId,
 		Query:     query,
 	}
 
