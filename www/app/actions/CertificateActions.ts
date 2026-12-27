@@ -1,5 +1,6 @@
 /// <reference path="../References.d.ts"/>
 import * as SuperAgent from 'superagent';
+import * as Constants from '../Constants';
 import Dispatcher from '../dispatcher/Dispatcher';
 import EventDispatcher from '../dispatcher/EventDispatcher';
 import * as Alert from '../Alert';
@@ -9,13 +10,14 @@ import * as CertificateTypes from '../types/CertificateTypes';
 import CertificatesStore from '../stores/CertificatesStore';
 import * as MiscUtils from '../utils/MiscUtils';
 
-let syncId: string;
+let syncQueue = new MiscUtils.SyncQueue(syncRequest);
 let syncNamesId: string;
 
 export function sync(): Promise<void> {
-	let curSyncId = MiscUtils.uuid();
-	syncId = curSyncId;
+	return syncQueue.sync();
+}
 
+function syncRequest(): Promise<void> {
 	let loader = new Loader().loading();
 
 	return new Promise<void>((resolve, reject): void => {
@@ -28,16 +30,12 @@ export function sync(): Promise<void> {
 			})
 			.set('Accept', 'application/json')
 			.set('Csrf-Token', Csrf.token)
+			.timeout(Constants.requestTimeout)
 			.end((err: any, res: SuperAgent.Response): void => {
 				loader.done();
 
 				if (res && res.status === 401) {
 					window.location.href = '/login';
-					resolve();
-					return;
-				}
-
-				if (curSyncId !== syncId) {
 					resolve();
 					return;
 				}
@@ -75,6 +73,7 @@ export function syncNames(): Promise<void> {
 			})
 			.set('Accept', 'application/json')
 			.set('Csrf-Token', Csrf.token)
+			.timeout(Constants.requestTimeout)
 			.end((err: any, res: SuperAgent.Response): void => {
 				loader.done();
 
@@ -136,6 +135,7 @@ export function commit(cert: CertificateTypes.Certificate): Promise<void> {
 			.send(cert)
 			.set('Accept', 'application/json')
 			.set('Csrf-Token', Csrf.token)
+			.timeout(Constants.requestTimeoutLong)
 			.end((err: any, res: SuperAgent.Response): void => {
 				loader.done();
 
@@ -165,6 +165,7 @@ export function create(cert: CertificateTypes.Certificate): Promise<void> {
 			.send(cert)
 			.set('Accept', 'application/json')
 			.set('Csrf-Token', Csrf.token)
+			.timeout(Constants.requestTimeoutLong)
 			.end((err: any, res: SuperAgent.Response): void => {
 				loader.done();
 
@@ -193,6 +194,7 @@ export function remove(certId: string): Promise<void> {
 			.delete('/certificate/' + certId)
 			.set('Accept', 'application/json')
 			.set('Csrf-Token', Csrf.token)
+			.timeout(Constants.requestTimeout)
 			.end((err: any, res: SuperAgent.Response): void => {
 				loader.done();
 
@@ -222,6 +224,7 @@ export function removeMulti(certificateIds: string[]): Promise<void> {
 			.send(certificateIds)
 			.set('Accept', 'application/json')
 			.set('Csrf-Token', Csrf.token)
+			.timeout(Constants.requestTimeout)
 			.end((err: any, res: SuperAgent.Response): void => {
 				loader.done();
 
