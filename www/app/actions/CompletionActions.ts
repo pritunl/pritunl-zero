@@ -32,6 +32,7 @@ export function sync(): Promise<void> {
 				})
 				.set('Accept', 'application/json')
 				.set('Csrf-Token', Csrf.token)
+				.timeout(Constants.requestTimeout)
 				.end((err: any, res: SuperAgent.Response): void => {
 					syncInProgress = false;
 
